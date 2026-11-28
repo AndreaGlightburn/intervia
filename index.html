@@ -541,7 +541,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
 
 <script>
 'use strict';
-const APP_VERSION = '2.6.1', APP_DATE = '2026-11-27', APP_AUTHOR = 'Pony10';
+const APP_VERSION = '2.7.0', APP_DATE = '2026-11-27', APP_AUTHOR = 'Pony10';
 const API = 'https://api.transitous.org';
 const PLAN_VERSIONS = ['v5', 'v4', 'v3'];
 let planVer = null;           // versione funzionante, scoperta al primo uso
@@ -2812,6 +2812,7 @@ function renderRecList(recs, reader){
       ${r.last_err ? `<div class="meta" style="color:var(--bad)">Ultimo errore: ${esc(r.last_err)}</div>` : ''}
       <div class="acts">
         <button type="button" class="pri" data-pdf="${r.id}" ${r.nfinal ? '' : 'disabled'}>Report PDF</button>
+        <button type="button" data-xlsx="${r.id}" ${r.n ? '' : 'disabled'}>Excel (colori)</button>
         <button type="button" data-csv="${r.id}" ${r.n ? '' : 'disabled'}>Dati grezzi (CSV)</button>
         ${reader ? '' : `<button type="button" class="del" data-rdel="${r.id}">Elimina</button>`}
       </div>
@@ -2820,6 +2821,7 @@ function renderRecList(recs, reader){
   }).join('');
   box.querySelectorAll('[data-csv]').forEach(b => b.onclick = () => recExport(+b.dataset.csv, 'csv', b));
   box.querySelectorAll('[data-pdf]').forEach(b => b.onclick = () => recExport(+b.dataset.pdf, 'pdf', b));
+  box.querySelectorAll('[data-xlsx]').forEach(b => b.onclick = () => recExport(+b.dataset.xlsx, 'xlsx', b));
   box.querySelectorAll('[data-rdel]').forEach(b => b.onclick = () => armTwice(b, async () => {
     try{ await bridgePost({a: 'rec_del', id: b.dataset.rdel}); loadRecList(); }
     catch(err){ b.closest('.rec').querySelector('[data-recmsg]').textContent = err.message; }
@@ -2847,7 +2849,7 @@ function recCsv(rows){
   const H = ['Data', 'Treno', 'Categoria', 'Origine', 'Destinazione', 'Stazione', 'Codice stazione', 'Tipo', 'Orario previsto', 'Orario reale', 'Ritardo (min)', 'Binario', 'Binario previsto', 'Soppresso', 'Fonte del ritardo', 'Definitivo'];
   const q = v => { v = v == null ? '' : String(v); return /[;\x22\r\n]/.test(v) ? '"' + v.replace(/\x22/g, '""') + '"' : v; };
   const lines = rows.map(r => [dmy(r.day), r.train, r.cat, titleCase(r.origin), titleCase(r.dest), titleCase(r.station), r.station_id, r.kind === 'arr' ? 'arrivo' : 'partenza',
-    hm(r.sched), hm(r.real), r.delay, r.track, r.track_sched, r.cancelled ? 'sì' : 'no', SRC_TXT[r.src] || r.src, r.final ? 'sì' : 'no']);
+    hm(r.sched), hm(r.real), r.delay, r.track, r.track_sched, r.cancelled ? 'SOPPRESSO' : 'no', SRC_TXT[r.src] || r.src, r.final ? 'sì' : 'no']);
   return '﻿' + [H, ...lines].map(l => l.map(q).join(';')).join('\r\n') + '\r\n';
 }
 // Statistiche sui passaggi definitivi. Anticipi contati come 0; puntuale = entro 5 minuti.
@@ -2986,7 +2988,10 @@ async function recPdf(rec, rows){
     else { head('Tutti i passaggi');
     table(['Data', 'Ora prev.', 'Treno', 'Tipo', 'Da / per', 'Ritardo', 'Bin.', 'Note'], fin.map(r => [dmy(r.day), hm(r.sched), r.cat + ' ' + r.train, r.kind === 'arr' ? 'arrivo' : 'partenza',
       titleCase(r.kind === 'arr' ? r.origin : r.dest), r.cancelled ? '-' : r.delay == null ? 'n.d.' : r.delay + ' min', r.track || '', r.cancelled ? 'SOPPRESSO' : r.src === 'tabellone' ? 'ultimo dato del tabellone' : '']),
-      {styles: {fontSize: 7.5, cellPadding: 1}, didParseCell: d => { if (d.section === 'body' && d.column.index === 5){ const v = parseInt(d.cell.raw); if (v > 15) d.cell.styles.textColor = [192, 38, 45]; else if (v > 5) d.cell.styles.textColor = [154, 82, 0]; } }}); }
+      {styles: {fontSize: 7.5, cellPadding: 1}, didParseCell: d => {
+        if (d.section === 'body' && d.row.raw[7] === 'SOPPRESSO'){ d.cell.styles.fillColor = [209, 213, 219]; d.cell.styles.textColor = [55, 65, 81];
+          if (d.column.index === 7){ d.cell.styles.fillColor = [153, 27, 27]; d.cell.styles.textColor = [255, 255, 255]; d.cell.styles.fontStyle = 'bold'; } return; }
+        if (d.section === 'body' && d.column.index === 5){ const v = parseInt(d.cell.raw); if (v > 15) d.cell.styles.textColor = [192, 38, 45]; else if (v > 5) d.cell.styles.textColor = [154, 82, 0]; } }}); }
   } else {
     const trips = tripsByDay(rows), done = trips.filter(t => t.final || t.cancelled);
     const arrRows = done.map(t => t.arr).filter(Boolean), depRows = done.map(t => t.dep).filter(Boolean);
@@ -3022,11 +3027,48 @@ async function recPdf(rec, rows){
     head('Giorno per giorno');
     const cellT = r => r ? `${hm(r.sched)} > ${r.real ? hm(r.real) : 'n.d.'}` : '-';
     table(['Data', 'Partenza prev. > reale', 'Rit. part.', 'Arrivo prev. > reale', 'Rit. arr.', 'Stato'], trips.map(t => [dmy(t.day), cellT(t.dep), t.dep && t.dep.delay != null ? t.dep.delay + ' min' : 'n.d.',
-      cellT(t.arr), t.arr && t.arr.delay != null ? t.arr.delay + ' min' : 'n.d.', t.cancelled ? 'SOPPRESSO' : !t.final ? 'in viaggio / non definitivo' : t.arr && t.arr.src !== 'reale' ? 'dato stimato' : '']));
+      cellT(t.arr), t.arr && t.arr.delay != null ? t.arr.delay + ' min' : 'n.d.', t.cancelled ? 'SOPPRESSO' : !t.final ? 'in viaggio / non definitivo' : t.arr && t.arr.src !== 'reale' ? 'dato stimato' : '']),
+      {didParseCell: d => { if (d.section === 'body' && d.row.raw[5] === 'SOPPRESSO'){ d.cell.styles.fillColor = d.column.index === 5 ? [153, 27, 27] : [209, 213, 219];
+        d.cell.styles.textColor = d.column.index === 5 ? [255, 255, 255] : [55, 65, 81]; if (d.column.index === 5) d.cell.styles.fontStyle = 'bold'; } }});
   }
   const pages = doc.internal.getNumberOfPages();
   for (let i = 1; i <= pages; i++){ doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120); doc.text(pt(`Intervia - ${rec.label} - pagina ${i} di ${pages}`), M, 292); doc.setTextColor(0); }
   return doc;
+}
+// Excel con colori: soppressi in rosso, ritardo verde/arancione/rosso, filtri e intestazione bloccata
+const DELAY_FILL = v => v == null ? null : v <= 5 ? 'FFDCFCE7' : v <= 15 ? 'FFFEF3C7' : 'FFFEE2E2';
+const DELAY_FONT = v => v == null ? null : v <= 5 ? 'FF166534' : v <= 15 ? 'FF92400E' : 'FFB91C1C';
+async function recXlsx(rec, rows){
+  if (!window.ExcelJS) await loadScript('https://unpkg.com/exceljs@4.4.0/dist/exceljs.min.js').catch(() => { throw new Error('Impossibile scaricare il generatore di Excel: controlla la connessione.'); });
+  const wb = new ExcelJS.Workbook(); wb.creator = 'Intervia ' + APP_VERSION;
+  const ws = wb.addWorksheet('Passaggi', {views: [{state: 'frozen', ySplit: 1}]});
+  ws.columns = [['Data', 11], ['Treno', 8], ['Cat.', 6], ['Origine', 20], ['Destinazione', 20], ['Stazione', 20], ['Tipo', 9], ['Previsto', 9], ['Reale', 9],
+    ['Ritardo (min)', 12], ['Binario', 8], ['Bin. previsto', 11], ['Soppresso', 10], ['Fonte del ritardo', 22], ['Definitivo', 10]].map(([header, width]) => ({header, width}));
+  const hd = ws.getRow(1); hd.font = {bold: true, color: {argb: 'FFFFFFFF'}}; hd.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FF0B2545'}}; hd.alignment = {vertical: 'middle', wrapText: true}; hd.height = 30;
+  for (const r of rows){
+    const row = ws.addRow([dmy(r.day), r.train, r.cat, titleCase(r.origin), titleCase(r.dest), titleCase(r.station), r.kind === 'arr' ? 'arrivo' : 'partenza', hm(r.sched), hm(r.real),
+      r.delay == null ? null : r.delay, r.track || '', r.track_sched || '', r.cancelled ? 'sì' : 'no', SRC_TXT[r.src] || r.src, r.final ? 'sì' : 'no']);
+    if (r.cancelled){                                   // soppresso: riga grigia barrata + etichetta bianca su rosso scuro (diverso dai colori del ritardo)
+      row.eachCell({includeEmpty: true}, c => { c.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FFD1D5DB'}}; c.font = {strike: true, color: {argb: 'FF374151'}}; });
+      const c = row.getCell(13); c.value = 'SOPPRESSO';
+      c.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FF991B1B'}}; c.font = {bold: true, color: {argb: 'FFFFFFFF'}}; c.alignment = {horizontal: 'center'};
+    } else if (r.delay != null){
+      const c = row.getCell(10); c.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: DELAY_FILL(r.delay)}}; c.font = {bold: r.delay > 5, color: {argb: DELAY_FONT(r.delay)}};
+    }
+    if (r.track && r.track_sched && r.track !== r.track_sched) row.getCell(11).font = {bold: true, color: {argb: 'FF92400E'}};
+    if (!r.final) row.getCell(15).font = {italic: true, color: {argb: 'FF6B7280'}};
+  }
+  ws.autoFilter = {from: 'A1', to: 'O1'};
+  ws.pageSetup = {orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:1'};
+  const lg = wb.addWorksheet('Legenda');
+  lg.columns = [{width: 26}, {width: 70}];
+  lg.addRow([rec.label, `dal ${dmy(rec.start)} al ${dmy(rec.end)} · ${rows.length} passaggi · creato il ${new Date().toLocaleString('it-IT', {timeZone: TZ})}`]).font = {bold: true};
+  lg.addRow([]);
+  [['SOPPRESSO', 'Riga grigia barrata: treno soppresso (anche solo in questa fermata)', 'FF991B1B'], ['Ritardo verde', 'Entro 5 minuti: puntuale', 'FFDCFCE7'], ['Ritardo arancione', 'Da 6 a 15 minuti', 'FFFEF3C7'],
+   ['Ritardo rosso', 'Oltre 15 minuti', 'FFFEE2E2'], ['Binario in arancione', 'Binario cambiato rispetto al previsto', null], ['Definitivo "no"', 'Treno non ancora passato o orario reale non ancora letto: il ritardo può cambiare', null]]
+    .forEach(([a, b, f]) => { const row = lg.addRow([a, b]); if (f) row.getCell(1).fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: f}}; if (f === 'FF991B1B') row.getCell(1).font = {bold: true, color: {argb: 'FFFFFFFF'}}; });
+  lg.addRow([]); lg.addRow(['Fonte', 'ViaggiaTreno (non ufficiale). Ritardo = orario reale - orario previsto.']);
+  return new Blob([await wb.xlsx.writeBuffer()], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 async function recExport(id, kind, btn){
   const msg = btn.closest('.rec').querySelector('[data-recmsg]'), lab = btn.textContent;
@@ -3034,6 +3076,7 @@ async function recExport(id, kind, btn){
   try{
     const {rec, rows} = await recFetch(id);
     if (kind === 'csv') download(recFile(rec, 'csv'), new Blob([recCsv(rows)], {type: 'text/csv;charset=utf-8'}));
+    else if (kind === 'xlsx') download(recFile(rec, 'xlsx'), await recXlsx(rec, rows));
     else { const doc = await recPdf(rec, rows); download(recFile(rec, 'pdf'), doc.output('blob')); }
     msg.textContent = `✅ File scaricato (${rows.length} righe). Lo trovi nei Download del telefono.`;
   }catch(err){ msg.innerHTML = `<span class="canc">${esc(err.message)}</span>`; }

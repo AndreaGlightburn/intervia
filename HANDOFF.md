@@ -26,6 +26,8 @@ Grafica ispirata (non copiata) a un'app treni di riferimento: leggibilità, spaz
 - App: pagina `#recModal` (Treni → Registrazioni ritardi; anche icona grafico nel tabellone e "Registra i ritardi" nel treno), periodo con scorciatoie 1 settimana / 1 mese / 3 mesi, CSV (`recCsv`, ";" e BOM per Excel) e PDF (`recPdf` con jsPDF + autotable da unpkg, caricati solo al momento; grafici su canvas). Statistiche in `recStats` (puntuale ≤ 5′, anticipi = 0, solo dati definitivi).
 - Test: 30 unitari, 35 di interfaccia; prova del server PHP con risposte ViaggiaTreno messe nella cache (vedi cronologia della sessione), PDF generati davvero in Chrome con un mese di dati sintetici.
 
+- **2.6.1–2.7.0:** avviso "raccolta ferma" solo dopo 40 min dalla creazione; api.php 2.1.1 (`nonPartito` = non partito da QUESTA stazione: il ritardo vale se `circolante`/`ultimoRilev`), 2.1.2 (database delle registrazioni mai nella cartella temporanea; `ping` → `rec_storage`). Export **Excel (colori)** con ExcelJS da unpkg (`recXlsx`): ritardo verde ≤5 / arancione 6–15 / rosso >15; soppressi su riga grigia barrata con etichetta SOPPRESSO bianca su rosso scuro (stesso stile nel PDF); foglio Legenda; filtri, intestazione bloccata, stampa orizzontale.
+
 **Da fare dopo:** verificare con dati veri i nomi stazione Transitous ↔ ViaggiaTreno (Ferrovienord: Cadorna, Saronno); eventuale avviso nell'app a fine registrazione; punti aperti del report (M2 Leaflet in locale, M4, M8, M9, C1–C5, B4).
 
 ---
