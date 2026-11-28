@@ -139,11 +139,25 @@ input:focus-visible,select:focus-visible,button:focus-visible,.chip:focus-visibl
 .leg.tr .lh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:10px;font-size:15px}
 .leg.tr .lh .ln{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:16px;padding:4px 10px;border-radius:999px;background:var(--lc,var(--pri));color:#fff}
 .leg.tr .lh .dir{color:var(--ink);font-weight:600}
-.leg.tr .stp{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:baseline}
+.leg.tr .stp{display:grid;grid-template-columns:56px 16px 1fr;column-gap:10px;align-items:center}
+.leg.tr .dot{width:16px;height:16px;border-radius:50%;border:3px solid var(--lc,var(--pri));background:var(--card);box-sizing:border-box}
+.leg.tr .tagna{font-size:13px;font-weight:700;padding:2px 8px;border-radius:8px;background:var(--chip);color:var(--mute)}
+.leg.tr .prov{margin:-4px 0 10px;color:var(--mute);font-style:italic;font-size:15px}
+.remind{margin-top:10px;border-style:dashed}
+.remind .chip small{color:var(--mute);font-weight:500}
+.it .top3{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:10px}
+.it .top3 b{display:block;font-size:26px;font-weight:800;letter-spacing:-.4px;line-height:1.1}
+.it .top3 small{display:block;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .top3 .tB{text-align:right}
+.it .top3 .tB b small{display:inline;color:var(--warn);font-size:13px}
+.it .tM{display:flex;flex-direction:column;align-items:center;font-size:14px;color:var(--mute);min-width:86px;padding-bottom:6px}
+.it .tM span:first-child{color:var(--ink);font-weight:700}
+.it .tM i{display:block;width:100%;height:2px;background:var(--line2);margin:3px 0}
 .leg.tr .stp .t{font-weight:800;font-size:17px}
 .leg.tr .stp .t small{display:block;font-weight:500;font-size:13px;color:var(--mute)}
 .leg.tr .stp b{font-size:16px}
-.leg.tr .mid{margin:6px 0 6px 22px;padding:4px 0 4px 44px;border-left:3px solid var(--lc,var(--pri));color:var(--mute);font-size:14px}
+.leg.tr .mid{position:relative;margin:2px 0 2px 72.5px;padding:8px 0 8px 23px;border-left:3px solid var(--lc,var(--pri));color:var(--mute);font-size:14px}
+.leg.tr .mid .mdur{position:absolute;left:-75px;top:50%;transform:translateY(-50%);width:62px;font-size:14px;color:var(--mute);font-weight:600}
 .leg.tr .mid details.stops{margin-top:4px}
 .leg.tr .tix,.leg.tr .live{margin-left:0;margin-top:10px}
 /* Tratti a piedi: collegamento leggero fra i riquadri */
@@ -170,6 +184,9 @@ input:focus-visible,select:focus-visible,button:focus-visible,.chip:focus-visibl
 .pager button{flex:1;min-height:48px;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;font-weight:600}
 .live{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .live a{font-size:14px;text-decoration:none;padding:7px 11px;border-radius:10px;background:var(--pri2);color:var(--link);font-weight:600}
+.live a.tk{background:none;border:1px solid var(--pri)}
+.live a.tk.main{background:var(--pri);color:#fff}
+.live .rmbtn{min-height:0;padding:7px 11px;font-size:14px;border-radius:10px}
 
 /* ---- Tabellone ---- */
 .brd{display:flex;flex-direction:column;gap:10px}
@@ -177,13 +194,47 @@ input:focus-visible,select:focus-visible,button:focus-visible,.chip:focus-visibl
 .brow .bt{font-size:24px;font-weight:700;letter-spacing:-.3px;grid-row:1}
 .brow .bd{font-size:20px;font-weight:700;grid-row:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brow .bp{grid-row:1;justify-self:end;font-weight:700;font-size:15px;padding:4px 10px;border-radius:10px;background:var(--chip);color:var(--ink);white-space:nowrap}
-.brow .bp.real{background:var(--warnbg);color:var(--warn)}
+.brow .bp.real,.legend .bp.real{background:var(--warnbg);color:var(--warn)}
+.brow .bp.plan,.legend .bp.plan{background:var(--chip);color:var(--ink)}
+.brow .bdel.na{color:var(--mute);font-weight:500}
+.brow .lb{display:inline-block;font-weight:800;padding:1px 8px;border-radius:7px;font-size:15px}
+.brow .bt.late{color:var(--bad)}
+.legend{display:flex;flex-direction:column;gap:8px;margin-top:12px;font-size:15px}
+.legend .bp{display:inline-block;font-weight:700;font-size:14px;padding:3px 9px;border-radius:9px;margin-right:8px}
+.upd{text-align:center;color:var(--mute);font-size:15px;margin:16px 8px 8px}
+.upd small{font-size:13px}
 .brow .bdel{grid-row:2;font-size:15px;font-weight:700}
 .brow .bs{grid-row:2;font-size:15px;color:var(--mute);min-width:0}
 .brow .bs b{color:var(--ink);font-weight:600}
 .brow .bx{grid-row:2;justify-self:end;font-size:14px;color:var(--mute);font-weight:700;white-space:nowrap}
 .brow.cx .bt,.brow.cx .bd{text-decoration:line-through;opacity:.6}
 .boardhead{display:flex;align-items:center;gap:8px;margin:2px 0 12px}
+.pickbtn{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:0 18px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:var(--ink);font:inherit;font-size:19px;font-weight:600;cursor:pointer;text-align:left}
+.pickbtn>svg:first-child{color:var(--pri);width:26px;height:26px}
+.pickbtn span{flex:1}
+.pickbtn .ich{color:var(--mute)}
+.bbar{display:flex;align-items:center;gap:6px;margin:0 -6px 10px}
+.bbar h2{flex:1;margin:0;font-size:23px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stIcons{display:flex;gap:2px}
+.bctl{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.bctl .seg{flex:1 1 220px;margin:0}
+#stWhen{margin:0 0 10px}
+.srch{display:flex;align-items:center;gap:10px;border:2px solid var(--pri);border-radius:16px;padding:0 14px;background:var(--card);margin:6px 0 4px}
+.srch input{border:0;background:none;box-shadow:none;padding:14px 0;font-size:18px;flex:1;outline:none}
+.srch svg{color:var(--mute)}
+.prow{display:flex;align-items:center;gap:14px;width:100%;padding:12px 6px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.prow .pic{flex:0 0 auto;font-size:22px;width:30px;text-align:center}
+.prow .ptx{flex:1;min-width:0}
+.prow .ptx b{display:block;font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .ptx small{display:block;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .pkm{flex:0 0 auto;color:var(--mute);font-size:15px;font-weight:600}
+.prow:active,.prow:hover{background:var(--chip)}
+.stalert{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--warnbg);color:var(--ink);margin-bottom:10px;font-size:15px}
+.stalert summary{cursor:pointer;list-style:none;font-weight:600}
+.stalert summary::-webkit-details-marker{display:none}
+.stalert p{margin:8px 0 0;color:var(--mute)}
+.li .ibtn.star{color:var(--mute);font-size:22px}
+.li .ibtn.star.on{color:var(--warn)}
 .boardhead h2{flex:1;margin:0;font-size:22px;min-width:0}
 .boardsub{color:var(--mute);font-size:15px;margin:-6px 0 12px}
 button.brow{width:100%;text-align:left;cursor:pointer;color:var(--ink);font:inherit}
@@ -334,6 +385,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
   <symbol id="ic-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></symbol>
   <symbol id="ic-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
   <symbol id="ic-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+  <symbol id="ic-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
   <symbol id="ic-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></symbol>
   <symbol id="ic-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6M20 16v-9"/></symbol>
   <symbol id="ic-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></symbol>
@@ -413,23 +465,30 @@ details.idet[open] .ich{transform:rotate(90deg)}
   <div id="out"></div>
   </div>
   <div id="tab-station" hidden>
-    <div class="card">
-      <div class="place" id="p-st">
-        <label for="st">Stazione o fermata</label>
-        <div class="inwrap"><input type="text" id="st" placeholder="es. Milano Cadorna"></div>
-        <div class="sugg"></div>
+    <div id="stHome">
+      <button type="button" class="pickbtn" id="stPickBtn"><svg class="i"><use href="#ic-pin"/></svg><span>Scegli stazione o fermata</span><svg class="i ich" aria-hidden="true"><use href="#ic-chev"/></svg></button>
+      <div class="sub" style="font-size:14px;margin:8px 4px 0">Treni, metro, tram e bus: partenze e arrivi in tempo reale, quando la fonte li fornisce.</div>
+      <div id="favstations"></div>
+      <div id="strecent"></div>
+    </div>
+    <div id="stBoard" hidden>
+      <div class="bbar">
+        <button type="button" class="iconbtn" id="stBack" aria-label="Torna alla scelta della fermata"><svg class="i"><use href="#ic-back"/></svg></button>
+        <h2 id="stName"></h2>
+        <span id="stIcons"></span>
       </div>
-<label class="mt">Orari da</label>
-      <div class="pills">
+      <div class="bctl">
+        <div class="seg" id="stmode"><button type="button" class="on" data-v="dep">Partenze</button><button type="button" data-v="arr">Arrivi</button></div>
+        <button type="button" class="pill" id="stWhenBtn" aria-expanded="false" aria-controls="stWhen"><svg class="i"><use href="#ic-clock"/></svg><span id="stWhenLab">Adesso</span> ▾</button>
+      </div>
+      <div class="pills" id="stWhen" hidden>
         <label class="pill grow"><svg class="i"><use href="#ic-cal"/></svg><input type="date" class="refdate" data-ref="station" aria-label="Data"></label>
         <label class="pill grow"><svg class="i"><use href="#ic-clock"/></svg><input type="time" class="reftime" data-ref="station" aria-label="Ora"></label>
         <button type="button" class="refnow pill" data-ref="station">Adesso</button>
       </div>
-      <div class="seg mt" id="stmode"><button type="button" class="on" data-v="dep">Partenze</button><button type="button" data-v="arr">Arrivi</button></div>
+      <div id="stAlerts"></div>
+      <div id="stout"></div>
     </div>
-    <div id="stout"></div>
-    <div id="favstations"></div>
-    <div id="strecent"></div>
   </div>
   <div id="tab-train" hidden>
     <form class="card" id="tf" autocomplete="off">
@@ -520,6 +579,18 @@ details.idet[open] .ich{transform:rotate(90deg)}
     <div class="ifoot">App indipendente, non affiliata ad alcuna azienda di trasporto. Orari, ritardi e avvisi provengono dagli operatori e da servizi aperti: non ne garantiamo l'esattezza. Biglietti e orari definitivi sono quelli del sito dell'operatore; le coincidenze indicate non sono garantite.</div>
   </div>
 </div>
+<div id="stPicker" class="page" role="dialog" aria-modal="true" aria-labelledby="stPickTitle">
+  <header class="appbar" style="position:sticky">
+    <button type="button" class="iconbtn" id="stPickClose" aria-label="Chiudi"><svg class="i"><use href="#ic-back"/></svg></button>
+    <h1 id="stPickTitle" style="font-size:22px">Scegli stazione o fermata</h1>
+  </header>
+  <div style="padding:4px 16px 24px;max-width:720px;margin:0 auto;width:100%">
+    <div class="inwrap srch"><svg class="i"><use href="#ic-search"/></svg><input type="search" id="st" placeholder="Cerca stazione, fermata o città" autocomplete="off" enterkeyhint="search"></div>
+    <div id="pickResults"></div>
+    <div id="pickRecent"></div>
+    <div id="pickNear"></div>
+  </div>
+</div>
 <div id="recModal" class="page" role="dialog" aria-modal="true" aria-labelledby="recTitle">
   <header class="appbar" style="position:sticky">
     <button type="button" class="iconbtn" id="recClose" aria-label="Indietro"><svg class="i"><use href="#ic-back"/></svg></button>
@@ -590,7 +661,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
 
 <script>
 'use strict';
-const APP_VERSION = '2.9.1', APP_DATE = '2026-11-27', APP_AUTHOR = 'Pony10';
+const APP_VERSION = '3.0.0', APP_DATE = '2026-11-27', APP_AUTHOR = 'Pony10';
 const API = 'https://api.transitous.org';
 const PLAN_VERSIONS = ['v5', 'v4', 'v3'];
 let planVer = null;           // versione funzionante, scoperta al primo uso
@@ -1148,6 +1219,77 @@ function tripForm(){
   };
 }
 
+/* ---------- Avvisami: promemoria nel calendario per un mezzo (una volta o ogni settimana) ---------- */
+const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+// "AAAAMMGGTHHMMSS" nell'ora italiana
+const romeLocal = ms => new Date(ms).toLocaleString('sv-SE', {timeZone: TZ}).replace(/[-:]/g, '').replace(' ', 'T').slice(0, 15);
+const VTZ_ROME = ['BEGIN:VTIMEZONE', 'TZID:Europe/Rome',
+  'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+  'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD', 'END:VTIMEZONE'];
+// Evento con l'orario PROGRAMMATO del mezzo (il calendario non conosce i ritardi). Ogni settimana: dal primo giorno scelto a partire da quello del viaggio.
+function remindIcs(l, ver, {weekly = false, days = [], before = 30, nowMs = Date.now()} = {}){
+  const g = modeGroup(l.mode, ver);
+  let dep = Date.parse(l.from?.scheduledDeparture || l.from?.departure || l.startTime), arr = Date.parse(l.to?.scheduledArrival || l.to?.arrival || l.endTime);
+  if (weekly && days.length){                     // sposta al primo giorno scelto (stessa ora italiana)
+    for (let i = 0; i < 7; i++){
+      const day = plusDay(romeDay(new Date(dep)), i), wd = new Date(day + 'T12:00:00Z').getUTCDay();
+      if (!days.includes(wd)) continue;
+      const hm = new Date(dep).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit', timeZone: TZ}), dur = arr - dep;
+      dep = Date.parse(romeISO(day, hm)); arr = dep + dur; break;
+    }
+  }
+  const ie = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  const fold = line => { const parts = []; let s = line; while (s.length > 73){ parts.push(s.slice(0, 73)); s = ' ' + s.slice(73); } parts.push(s); return parts.join('\r\n'); };
+  const name = niceLine(l, g), from = niceStop(l.from?.name), to = niceStop(l.to?.name);
+  const sum = `${ICON[g] || ''} ${name}${l.headsign ? ' → ' + niceStop(l.headsign) : ''} · ${from}`.trim();
+  const desc = `${name}${l.headsign ? ' per ' + niceStop(l.headsign) : ''}\nParte da ${from}${l.from?.track ? ' (bin. ' + l.from.track + ', previsto)' : ''}\nArriva a ${to}\n\nOrari programmati: il calendario non conosce ritardi e soppressioni. Lo stato in tempo reale è in Intervia.\nhttps://andreaglightburn.github.io/intervia/`;
+  const uid = romeLocal(dep) + '-' + (l.tripId || name).replace(/[^A-Za-z0-9]/g, '').slice(0, 20) + (weekly ? '-w' + days.join('') : '') + '@intervia';
+  const ev = ['BEGIN:VEVENT', 'UID:' + uid, 'DTSTAMP:' + new Date(nowMs).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''),
+    'DTSTART;TZID=Europe/Rome:' + romeLocal(dep), 'DTEND;TZID=Europe/Rome:' + romeLocal(arr),
+    ...(weekly && days.length ? ['RRULE:FREQ=WEEKLY;BYDAY=' + [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => BYDAY[d]).join(',')] : []),
+    'SUMMARY:' + ie(sum), 'LOCATION:' + ie(from), 'DESCRIPTION:' + ie(desc),
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + ie(`${name} da ${from} tra ${before} minuti`), `TRIGGER:-PT${before}M`, 'END:VALARM', 'END:VEVENT'];
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Intervia//Intervia//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...VTZ_ROME, ...ev, 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+}
+function remindForm(key, box){
+  const l = legStore[key]; if (!l) return;
+  if (!box.hidden){ box.hidden = true; return; }
+  const dep = Date.parse(l.from?.scheduledDeparture || l.from?.departure || l.startTime);
+  const wd = new Date(romeDay(new Date(dep)) + 'T12:00:00Z').getUTCDay(), def = wd === 0 ? [0] : wd === 6 ? [6] : [1, 2, 3, 4, 5];
+  const at = m => new Date(dep - m * 60000).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit', timeZone: TZ});
+  box.innerHTML = `<b>Avvisami per questo ${modeGroup(l.mode, lastVer) === 'treno' ? 'treno' : 'mezzo'}</b>
+    <div class="seg mt rmw"><button type="button" class="on" data-w="1">Ogni settimana</button><button type="button" data-w="0">Una volta</button></div>
+    <div class="rmdays"><div class="mt" style="font-weight:600">Giorni</div><div class="chips">${[1, 2, 3, 4, 5, 6, 0].map(d => `<span class="chip ${def.includes(d) ? 'on' : ''}" data-d="${d}" role="button" tabindex="0" aria-pressed="${def.includes(d)}">${TRIP_WD[d]}</span>`).join('')}</div></div>
+    <div class="mt" style="font-weight:600">Quanto prima</div>
+    <div class="chips rmb">${[60, 45, 30, 15].map(m => `<span class="chip ${m === 30 ? 'on' : ''}" data-m="${m}" role="button" tabindex="0">${m} min <small>(${at(m)})</small></span>`).join('')}</div>
+    <button type="button" class="go sm mt rmgo"><svg class="i"><use href="#ic-cal"/></svg>Aggiungi al calendario</button>
+    <div class="sub" style="font-size:13px;margin-top:6px">Il promemoria usa l'orario programmato: il calendario non conosce ritardi e soppressioni. Per lo stato in tempo reale usa "I miei tragitti".</div>`;
+  box.hidden = false;
+  const chipsToggle = (sel, single) => box.querySelectorAll(sel + ' .chip').forEach(c => { const go = () => { if (single) box.querySelectorAll(sel + ' .chip').forEach(x => x.classList.toggle('on', x === c)); else c.classList.toggle('on'); c.setAttribute('aria-pressed', c.classList.contains('on')); }; c.onclick = go; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } }; });
+  chipsToggle('.rmdays', false); chipsToggle('.rmb', true);
+  box.querySelectorAll('.rmw button').forEach(b => b.onclick = () => { box.querySelectorAll('.rmw button').forEach(x => x.classList.toggle('on', x === b)); box.querySelector('.rmdays').hidden = b.dataset.w === '0'; });
+  box.querySelector('.rmgo').onclick = () => {
+    const weekly = box.querySelector('.rmw .on').dataset.w === '1', days = [...box.querySelectorAll('.rmdays .chip.on')].map(c => +c.dataset.d);
+    if (weekly && !days.length) return box.querySelector('.rmgo').insertAdjacentHTML('afterend', '<div class="canc" style="font-size:14px">Scegli almeno un giorno.</div>');
+    const before = +box.querySelector('.rmb .on').dataset.m;
+    download(`promemoria_${romeLocal(dep).slice(0, 13).replace('T', '_')}.ics`, new Blob([remindIcs(l, lastVer, {weekly, days, before})], {type: 'text/calendar;charset=utf-8'}));
+    box.querySelector('.rmgo').textContent = 'Fatto: apri il file per aggiungerlo';
+  };
+}
+// "Proveniente da": capolinea di partenza della corsa, chiesto solo quando si aprono i dettagli
+async function fillProv(card){
+  for (const el of card.querySelectorAll('[data-prov]')){
+    if (el.dataset.done) continue; el.dataset.done = '1';
+    const l = legStore[el.dataset.prov]; if (!l || !l.tripId) continue;
+    try{
+      const tr = await fetchTrip(l.tripId), tl = tr && ((tr.legs || []).find(x => x.tripId === l.tripId) || (tr.legs || [])[0]);
+      const first = tl && niceStop(tl.from?.name);
+      if (first && norm(first) !== norm(niceStop(l.from?.name))){ el.textContent = '↳ Proveniente da ' + first; el.hidden = false; }
+      else if (first){ el.textContent = '↳ Parte da qui (capolinea)'; el.hidden = false; }
+    }catch(e){}
+  }
+}
+
 /* ---------- Condividi una soluzione e aggiungila al calendario ---------- */
 // Testo leggibile in chat o mail: un blocco per ogni mezzo, i cambi a parte, una riga vuota fra un passo e l'altro
 function itinText(it, ver, fromL, toL, nowMs = Date.now()){
@@ -1434,7 +1576,7 @@ function transferMargins(it, ver){
     if (g === 'piedi'){ if (prev) walkSec += l.duration || 0; continue; }
     if (prev){
       const arr = Date.parse(prev.to?.arrival || prev.endTime), dep = Date.parse(l.from?.departure || l.startTime);
-      out.push({at: l.from?.name || '', min: Math.floor((dep - arr) / 60000 - walkSec / 60), realTime: !!(prev.realTime || l.realTime)});
+      out.push({at: niceStop(l.from?.name || ''), min: Math.floor((dep - arr) / 60000 - walkSec / 60), realTime: !!(prev.realTime || l.realTime)});
     }
     prev = l; walkSec = 0;
   }
@@ -1481,11 +1623,12 @@ function paintResults(diag){
   $('#saveTrip').onclick = () => { tripForm(); $('#saveTrip').setAttribute('aria-expanded', !$('#tripForm').hidden); };
   out.querySelectorAll('[data-share]').forEach(b => b.onclick = () => shareItin(+b.dataset.share, b));
   out.querySelectorAll('[data-ics]').forEach(b => b.onclick = () => icsItin(+b.dataset.ics));
+  out.querySelectorAll('[data-remind]').forEach(b => b.onclick = () => remindForm(b.dataset.remind, out.querySelector(`[data-remind-box="${b.dataset.remind}"]`)));
   out.querySelectorAll('#sorts .chip').forEach(c => { const go = () => { sortMode = c.dataset.s; paintResults(diag); }; c.onclick = go; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } }; });
   out.querySelectorAll('.it').forEach(c => c.addEventListener('click', e => {
-    if (e.target.closest('a') || e.target.closest('button') || e.target.closest('.rmap') || e.target.closest('details.stops')) return;
+    if (e.target.closest('a') || e.target.closest('button') || e.target.closest('.rmap') || e.target.closest('details.stops') || e.target.closest('.remind')) return;
     c.classList.toggle('open');
-    if (c.classList.contains('open')){ const el = c.querySelector('.rmap'); drawRoute(el, shown[+el.dataset.i], ver); }
+    if (c.classList.contains('open')){ const el = c.querySelector('.rmap'); drawRoute(el, shown[+el.dataset.i], ver); fillProv(c); }
   }));
   bindPager();
 }
@@ -1506,7 +1649,7 @@ function card(it, i, ver){
   const anyCanc = legs.some(l => l.cancelled || l.from?.cancelled);
   const chips = tl.map(l => {
     const g = modeGroup(l.mode, ver);
-    const lab = l.displayName || l.routeShortName || NAME[g];
+    const lab = niceLine(l, g);
     const st = l.routeColor ? `style="background:#${esc(l.routeColor)};color:#${esc(l.routeTextColor || 'fff')}"` : '';
     return `<span class="badge" ${st}>${ICON[g]} ${esc(lab)}</span>`;
   }).join('<span class="arrow">›</span>');
@@ -1517,9 +1660,10 @@ function card(it, i, ver){
   if (it._incomplete) warn.push('⚠️ Manca un tratto a piedi non calcolabile: orari e durata non lo includono');
   margins.forEach(x => warn.push(x.min < 0 ? `⚠️ Coincidenza a rischio a ${esc(x.at)} (${x.realTime ? 'con i ritardi attuali ' : ''}il mezzo successivo parte prima dell'arrivo)` : `⏱️ Coincidenza stretta a ${esc(x.at)}: ${x.min} min${x.min ? '' : ' di margine'}`));
   return `<div class="card it">
-    <div class="top">
-      <div class="times">${fmtT(it.startTime)} → ${fmtT(it.endTime)}${nextDay ? ' <small class="late" title="arrivo il giorno dopo">+1 g</small>' : ''}</div>
-      <div class="dur"><b>${fmtDur(it.duration)}</b><br>${changes === 0 ? 'Diretto' : changes + (changes === 1 ? ' cambio' : ' cambi')}</div>
+    <div class="top3">
+      <div class="tA"><b>${fmtT(it.startTime)}</b><small>${esc(placeName(sel.from) || niceStop(legs[0]?.from?.name))}</small></div>
+      <div class="tM"><span>${fmtDur(it.duration)}</span><i aria-hidden="true"></i><span>${changes === 0 ? 'diretto' : changes + (changes === 1 ? ' cambio' : ' cambi')}</span></div>
+      <div class="tB"><b>${fmtT(it.endTime)}${nextDay ? ' <small class="late" title="arrivo il giorno dopo">+1 g</small>' : ''}</b><small>${esc(placeName(sel.to) || niceStop(legs[legs.length - 1]?.to?.name))}</small></div>
     </div>
     <div class="modes">${chips}</div>
     <div class="sub" style="margin-top:6px;font-size:13px">
@@ -1530,7 +1674,7 @@ function card(it, i, ver){
       <span style="float:right;color:var(--mute)">Dettagli ▾</span>
     </div>
     ${warn.length ? `<div class="sub" style="margin-top:4px;font-size:13px;color:var(--warn)">${warn.join('<br>')}${margins.length ? '<br><span style="color:var(--mute);font-size:11px">Margine calcolato sugli orari: non garantisce la coincidenza.</span>' : ''}</div>` : ''}
-    <div class="det"><div class="itacts"><button type="button" class="pill" data-share="${i}"><svg class="i"><use href="#ic-share"/></svg>Condividi</button><button type="button" class="pill" data-ics="${i}"><svg class="i"><use href="#ic-cal"/></svg>Aggiungi al calendario</button></div><div class="rmap" data-i="${i}"></div>${legsHtml(legs, ver)}</div>
+    <div class="det"><div class="itacts"><button type="button" class="pill" data-share="${i}"><svg class="i"><use href="#ic-share"/></svg>Condividi</button><button type="button" class="pill" data-ics="${i}"><svg class="i"><use href="#ic-cal"/></svg>Calendario</button></div><div class="rmap" data-i="${i}"></div>${legsHtml(legs, ver)}</div>
   </div>`;
 }
 function fareText(it){
@@ -1560,16 +1704,17 @@ function legHtml(l, ver){
   const stops = (l.intermediateStops || []).length;
   const live = liveLinks(l, g).map(x => x.trip ? `<a href="#" data-trip="${esc(x.trip)}" data-tripname="${esc(x.name)}">🚆 ${esc(x.label)}</a>` : `<a href="${esc(x.url)}" target="_blank" rel="noopener">📡 ${esc(x.label)}</a>`).join('');
   const legKey = 'L' + (++legSeq); legStore[legKey] = l;
-  const tix = ticketLinks(l).map(t => `<a class="${t.main ? 'main' : ''}" href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.label)}</a>`).join('');
+  const tix = ticketLinks(l).map(t => `<a class="tk${t.main ? ' main' : ''}" href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.label)}</a>`).join('');
   return `<div class="leg tr" style="--lc:${esc(lineColor(l, g))}">
     <div class="lh"><span class="ln">${ICON[g]} ${esc(niceLine(l, g))}</span>${l.headsign ? `<span class="dir">→ ${esc(niceStop(l.headsign))}</span>` : ''}
-      ${l.realTime ? (dd > 0 ? `<span class="late">+${dd}′</span>` : '<span class="ontime">● tempo reale</span>') : ''}${l.cancelled ? ' <span class="canc">CANCELLATO</span>' : ''}</div>
-    <div class="stp"><span class="t">${fmtT(l.from?.departure || l.startTime)}${sched(l.from?.departure, l.from?.scheduledDeparture)}</span><span><b>${esc(niceStop(l.from?.name))}</b>${track(l.from)}</span></div>
-    <div class="mid">${fmtDur(l.duration || 0)}${l.agencyName ? ' · ' + esc(l.agencyName) : ''}
+      ${l.realTime ? (dd > 0 ? `<span class="late">+${dd}′</span>` : '<span class="ontime">● tempo reale</span>') : '<span class="tagna" title="senza dati in tempo reale">da orario</span>'}${l.cancelled ? ' <span class="canc">CANCELLATO</span>' : ''}</div>
+    <div class="prov" data-prov="${legKey}" hidden></div>
+    <div class="stp"><span class="t">${fmtT(l.from?.departure || l.startTime)}${sched(l.from?.departure, l.from?.scheduledDeparture)}</span><i class="dot" aria-hidden="true"></i><span><b>${esc(niceStop(l.from?.name))}</b>${track(l.from)}</span></div>
+    <div class="mid"><span class="mdur">${fmtDur(l.duration || 0)}</span>${l.agencyName ? esc(l.agencyName) : ''}
       <details class="stops" data-leg="${legKey}"><summary>${stops ? `${stops} fermate intermedie` : (l.intermediateStops ? 'Nessuna fermata intermedia · vedi tutta la corsa' : 'Mostra le fermate')}</summary><div class="stbox"></div></details></div>
-    <div class="stp"><span class="t">${fmtT(l.to?.arrival || l.endTime)}${sched(l.to?.arrival, l.to?.scheduledArrival)}</span><span><b>${esc(niceStop(l.to?.name))}</b>${da > 0 && l.realTime ? ` <span class="late">+${da}′</span>` : ''}${track(l.to)}</span></div>
-    ${tix ? `<div class="tix">${tix}</div>` : ''}
-    ${live ? `<div class="live">${live}</div>` : ''}
+    <div class="stp"><span class="t">${fmtT(l.to?.arrival || l.endTime)}${sched(l.to?.arrival, l.to?.scheduledArrival)}</span><i class="dot" aria-hidden="true"></i><span><b>${esc(niceStop(l.to?.name))}</b>${da > 0 && l.realTime ? ` <span class="late">+${da}′</span>` : ''}${track(l.to)}</span></div>
+    <div class="live">${tix}${live}<button type="button" class="pill rmbtn" data-remind="${legKey}"><svg class="i"><use href="#ic-bell"/></svg>Avvisami</button></div>
+    <div class="card remind" data-remind-box="${legKey}" hidden></div>
   </div>`;
 }
 // Cambio fra due mezzi: dove, quanto a piedi, quanto margine resta (calcolato sugli orari, non garantito)
@@ -2230,61 +2375,135 @@ async function departuresHtml(s, ref){
 
 /* ---------- Tabellone stazioni ---------- */
 let stSel = null, stArr = false, stTimer = null;
-(function setupStation(){
-  const box = $('#p-st'), inp = $('#st'), list = box.querySelector('.sugg');
-  let timer, ctrl, items = [];
+/* Scheda Stazioni: schermata iniziale (scegli + preferite + recenti) → tabellone a pagina intera.
+   Vale per ogni fermata: stazioni dei treni, metro, tram, bus (i dati arrivano da Transitous; per i treni anche da ViaggiaTreno). */
+const MODE_ICON = m => { const x = (m || []).join(' '); return /RAIL|TRAIN|HIGHSPEED|LONG_DISTANCE|NIGHT_RAIL|REGIONAL|SUBURBAN/.test(x) ? '🚆' : /SUBWAY|METRO/.test(x) ? '🚇' : /TRAM/.test(x) ? '🚊' : /FERRY/.test(x) ? '⛴️' : /COACH/.test(x) ? '🚍' : /BUS/.test(x) ? '🚌' : '🚏'; };
+const kmTxt = km => km == null ? '' : km < 1 ? '~' + Math.max(50, Math.round(km * 1000 / 50) * 50) + ' m' : '~' + (km < 10 ? km.toFixed(1).replace('.', ',') : Math.round(km)) + ' km';
+const myPos = () => store('intervia.bias');                       // ultima posizione nota (GPS o punto scelto)
+const distTo = x => { const p = myPos(); return p && x && x.lat != null ? kmBetween(p, x) : null; };
+function stItem(m){ const t = transitousItem(m); return {id: t.place, name: t.main, sub: t.sub, lat: t.lat, lon: t.lon, icon: MODE_ICON(m.modes)}; }
+function prowHtml(x, i, kind){
+  return `<button type="button" class="prow" data-${kind}="${i}"><span class="pic" aria-hidden="true">${x.icon || (kind === 'pr' ? '🕘' : '🚏')}</span><span class="ptx"><b>${esc(x.name)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><span class="pkm">${kmTxt(x.km ?? distTo(x))}</span></button>`;
+}
+// --- pagina di scelta
+let pickItems = [], pickNear = [];
+function openPicker(){
+  $('#stPicker').classList.add('on'); $('#st').value = ''; $('#pickResults').innerHTML = '';
+  renderPickRecent(); renderPickNear();
+  setTimeout(() => $('#st').focus(), 50);
+}
+function closePicker(){ $('#stPicker').classList.remove('on'); $('#stPickBtn').focus(); }
+$('#stPickBtn').onclick = openPicker;
+$('#stPickClose').onclick = closePicker;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#stPicker').classList.contains('on')) closePicker(); });
+function renderPickRecent(){
+  const r = store('intervia.stations') || [];
+  $('#pickRecent').innerHTML = r.length && !$('#st').value.trim() ? `<div class="sechead"><span>Recenti</span></div>` + r.map((x, i) => prowHtml({...x, icon: '🕘'}, i, 'pr')).join('') : '';
+  $('#pickRecent').querySelectorAll('[data-pr]').forEach(b => b.onclick = () => openStation((store('intervia.stations') || [])[+b.dataset.pr]));
+}
+// Fermate e stazioni vicine: solo se la posizione è già permessa o se la si chiede con un tocco
+async function renderPickNear(ask = false){
+  const box = $('#pickNear');
+  if ($('#st').value.trim()){ box.innerHTML = ''; return; }
+  let granted = false;
+  try{ granted = (await navigator.permissions?.query({name: 'geolocation'}))?.state === 'granted'; }catch(e){}
+  if (!granted && !ask){
+    box.innerHTML = `<div class="sechead"><span>Vicino a te</span></div><button type="button" class="pill" id="pickGps"><svg class="i"><use href="#ic-pin"/></svg>Mostra fermate e stazioni vicine</button>`;
+    $('#pickGps').onclick = () => renderPickNear(true); return;
+  }
+  box.innerHTML = '<div class="sechead"><span>Vicino a te</span></div><div class="msg" role="status">Cerco fermate e stazioni vicine…</div>';
+  navigator.geolocation.getCurrentPosition(async p => {
+    const pos = {lat: p.coords.latitude, lon: p.coords.longitude}; store('intervia.bias', pos);
+    try{
+      const r = await fetchT(`${API}/api/v1/reverse-geocode?place=${pos.lat},${pos.lon}&type=STOP`, {}, 12000);
+      const seen = new Map();
+      for (const m of ((await r.json()) || []).filter(m => m.type === 'STOP' && m.id)){
+        const x = {...stItem(m), km: kmBetween(pos, m)}, k = norm(x.name);
+        if (!seen.has(k) || seen.get(k).km > x.km) seen.set(k, x);           // stessa fermata su più banchine: la più vicina
+      }
+      pickNear = [...seen.values()].sort((a, b) => a.km - b.km).slice(0, 12);
+      box.innerHTML = `<div class="sechead"><span>Vicino a te</span></div>` + (pickNear.length ? pickNear.map((x, i) => prowHtml(x, i, 'pn')).join('') : '<div class="msg">Nessuna fermata trovata qui vicino.</div>');
+      box.querySelectorAll('[data-pn]').forEach(b => b.onclick = () => openStation(pickNear[+b.dataset.pn]));
+      renderPickRecent();
+    }catch(e){ box.innerHTML = '<div class="sechead"><span>Vicino a te</span></div><div class="msg err">Fermate vicine non disponibili ora.</div>'; }
+  }, () => { box.innerHTML = '<div class="sechead"><span>Vicino a te</span></div><div class="msg">Posizione non disponibile: cerca per nome qui sopra.</div>'; }, {enableHighAccuracy: false, timeout: 12000, maximumAge: 300000});
+}
+(function setupStationSearch(){
+  const inp = $('#st'), out = $('#pickResults');
+  let timer, ctrl;
   inp.addEventListener('input', () => {
     clearTimeout(timer); const q = inp.value.trim();
-    if (q.length < 2){ list.style.display = 'none'; return; }
+    renderPickRecent(); if (!q){ out.innerHTML = ''; renderPickNear(); return; }
+    $('#pickNear').innerHTML = '';
+    if (q.length < 2) return;
     timer = setTimeout(async () => {
       try{
         ctrl?.abort(); ctrl = new AbortController();
-        const r = await fetchT(`${API}/api/v1/geocode?text=${encodeURIComponent(q)}&language=it&type=STOP`, {signal:ctrl.signal}, 10000);
-        items = ((await r.json()) || []).filter(m => m.type === 'STOP').map(transitousItem).slice(0, 12);
-        list.innerHTML = items.length ? items.map((m,i) => `<div data-i="${i}">🚏 ${esc(m.main)}<small>${esc(m.sub)}</small></div>`).join('') : '<div>Nessuna fermata trovata</div>';
-        list.style.display = 'block';
-      }catch(e){ if (e.name !== 'AbortError'){ list.innerHTML = '<div>Ricerca non disponibile</div>'; list.style.display = 'block'; } }
-    }, 350);
+        const b = myPos(), bias = b ? `&place=${b.lat},${b.lon}` : '';
+        const r = await fetchT(`${API}/api/v1/geocode?text=${encodeURIComponent(q)}&language=it&type=STOP${bias}`, {signal: ctrl.signal}, 10000);
+        pickItems = ((await r.json()) || []).filter(m => m.type === 'STOP').map(stItem).slice(0, 15);
+        out.innerHTML = pickItems.length ? `<div class="sechead"><span>Risultati</span></div>` + pickItems.map((x, i) => prowHtml(x, i, 'ps')).join('') : '<div class="msg">Nessuna fermata o stazione con questo nome.</div>';
+        out.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => openStation(pickItems[+b.dataset.ps]));
+      }catch(e){ if (e.name !== 'AbortError') out.innerHTML = '<div class="msg err">Ricerca non disponibile ora.</div>'; }
+    }, 300);
   });
-  list.addEventListener('mousedown', e => {
-    const d = e.target.closest('[data-i]'); if (!d) return; e.preventDefault();
-    const m = items[+d.dataset.i]; list.style.display = 'none';
-    openStation({id: m.place, name: m.main, sub: m.sub});
-  });
-  inp.addEventListener('blur', () => setTimeout(() => list.style.display = 'none', 150));
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); out.querySelector('[data-ps]')?.click(); } });
   $('#stmode').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     stArr = b.dataset.v === 'arr';
     $('#stmode').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     if (stSel) loadBoard();
   });
-  renderStRecent();
+  $('#stWhenBtn').onclick = () => { const w = $('#stWhen'); w.hidden = !w.hidden; $('#stWhenBtn').setAttribute('aria-expanded', !w.hidden); };
+  $('#stBack').onclick = () => stHome();
+  setTimeout(renderStRecent, 0);            // dopo il caricamento completo (favs è dichiarata più sotto)
 })();
+// --- schermata iniziale: preferite e recenti, con stella e cestino
+function stHome(){ clearInterval(stTimer); boardSeq++; $('#stBoard').hidden = true; $('#stHome').hidden = false; renderStRecent(); }
+function stListHtml(list, kind){
+  return `<div class="lst">${list.map((x, i) => {
+    const fav = isFav('station:' + x.id), km = distTo(x);
+    return `<div class="li"><button type="button" class="li-main" data-${kind}="${i}"><span class="li-ic"><svg class="i"><use href="#ic-pin"/></svg></span><span class="li-tx"><span>${esc(x.name)}</span>${x.sub || km != null ? `<small>${esc(x.sub || '')}${x.sub && km != null ? ' · ' : ''}${kmTxt(km)}</small>` : ''}</span></button>
+      <button type="button" class="ibtn star${fav ? ' on' : ''}" data-${kind}-star="${i}" aria-pressed="${fav}" aria-label="${fav ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'}: ${esc(x.name)}">${fav ? '★' : '☆'}</button>
+      <button type="button" class="ibtn" data-${kind}-del="${i}" aria-label="Rimuovi ${esc(x.name)}" title="Rimuovi"><svg class="i"><use href="#ic-trash"/></svg></button></div>`;
+  }).join('')}</div>`;
+}
 function renderStRecent(){
-  const r = store('intervia.stations') || [];
-  liSection($('#strecent'), 'Stazioni recenti', r.map((x, i) => ({i, icon:'board', title: esc(x.name), sub: esc(x.sub || ''), label: esc(x.name)})), {
-    onPick: i => { const x = (store('intervia.stations') || [])[i]; if (x) openStation(x); },
-    onDel: i => { const a = store('intervia.stations') || []; a.splice(i, 1); store('intervia.stations', a); renderStRecent(); },
-    onClear: () => { store('intervia.stations', []); renderStRecent(); }});
+  const favList = favs().filter(f => f.type === 'station' && f.data).map(f => f.data);
+  const rec = (store('intervia.stations') || []).filter(x => !favList.some(f => f.id === x.id));
+  const fb = $('#favstations'), rb = $('#strecent');
+  fb.innerHTML = favList.length ? `<div class="sechead"><span>Preferite</span></div>` + stListHtml(favList, 'sf') : '';
+  rb.innerHTML = rec.length ? `<div class="sechead"><span>Recenti</span><a href="#" data-clear>Cancella</a></div>` + stListHtml(rec, 'sr') : '';
+  const toggle = x => { toggleFav({type: 'station', key: 'station:' + x.id, label: x.name, data: x}); renderStRecent(); };
+  fb.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => openStation(favList[+b.dataset.sf]));
+  fb.querySelectorAll('[data-sf-star],[data-sf-del]').forEach(b => b.onclick = () => toggle(favList[+(b.dataset.sfStar ?? b.dataset.sfDel)]));
+  rb.querySelectorAll('[data-sr]').forEach(b => b.onclick = () => openStation(rec[+b.dataset.sr]));
+  rb.querySelectorAll('[data-sr-star]').forEach(b => b.onclick = () => toggle(rec[+b.dataset.srStar]));
+  rb.querySelectorAll('[data-sr-del]').forEach(b => b.onclick = () => { store('intervia.stations', (store('intervia.stations') || []).filter(y => y.id !== rec[+b.dataset.srDel].id)); renderStRecent(); });
+  const c = rb.querySelector('[data-clear]'); if (c) c.onclick = e => { e.preventDefault(); armTwice(c, () => { store('intervia.stations', []); renderStRecent(); }); };
 }
 // Dalla vista treno: apre il tabellone della stazione toccata (nomi ViaggiaTreno in maiuscolo → fermata Transitous)
 async function openStationByName(name, vtId, stopId){
-  const nice = titleCase(name);
+  const nice = niceStop(name);
   showTab('station');
   if (stopId) return openStation({id: stopId, name: nice, vt: vtId});
-  $('#st').value = nice; $('#stout').innerHTML = '<div class="msg" role="status">Cerco la stazione…</div>';
+  $('#stHome').hidden = true; $('#stBoard').hidden = false; $('#stName').textContent = nice; $('#stIcons').innerHTML = ''; $('#stAlerts').innerHTML = '';
+  $('#stout').innerHTML = '<div class="msg" role="status">Cerco la stazione…</div>';
   const nrm = x => norm(x).replace(/\b(fs|stazione|centrale fs)\b/g, '').replace(/\s+/g, ' ').trim();
   try{
     const r = await fetchT(`${API}/api/v1/geocode?text=${encodeURIComponent(nice)}&language=it&type=STOP`, {}, 10000);
     const items = ((await r.json()) || []).filter(m => m.type === 'STOP' && m.id);
     const it = items.find(m => nrm(m.name) === nrm(name)) || items.find(m => nrm(m.name).startsWith(nrm(name))) || items[0];
     if (!it) throw 0;
-    openStation({id: it.id, name: it.name, sub: '', vt: vtId});
-  }catch(e){ $('#stout').innerHTML = `<div class="msg err">Non trovo la stazione "${esc(nice)}" negli orari. Prova a cercarla qui sopra.</div>`; }
+    openStation({...stItem(it), vt: vtId});
+  }catch(e){ $('#stout').innerHTML = `<div class="msg err">Non trovo "${esc(nice)}" negli orari. Torna indietro e cercala per nome.</div>`; }
 }
 function openStation(x){
-  stSel = x; $('#st').value = x.name;
-  let r = (store('intervia.stations') || []).filter(y => y.id !== x.id); r.unshift(x); store('intervia.stations', r.slice(0, 8)); renderStRecent();
+  if (!x) return;
+  stSel = x; $('#stPicker').classList.remove('on');
+  let r = (store('intervia.stations') || []).filter(y => y.id !== x.id); r.unshift({id: x.id, name: x.name, sub: x.sub || '', lat: x.lat, lon: x.lon, vt: x.vt}); store('intervia.stations', r.slice(0, 8)); renderStRecent();
+  $('#stHome').hidden = true; $('#stBoard').hidden = false; $('#stName').textContent = x.name; $('#stIcons').innerHTML = ''; $('#stAlerts').innerHTML = '';
+  window.scrollTo(0, 0);
   loadBoard();
 }
 // Riga del tabellone in forma comune (Transitous o ViaggiaTreno)
@@ -2292,8 +2511,11 @@ function stRow(x){
   const p = x.place || {}, t = stArr ? (p.arrival || p.departure) : (p.departure || p.arrival);
   const sch = stArr ? (p.scheduledArrival || p.scheduledDeparture) : (p.scheduledDeparture || p.scheduledArrival);
   const g = modeGroup(x.mode, planVer || 'v5'), line = x.displayName || x.routeShortName || NAME[g];
-  return {g, line, num: g === 'treno' ? trainNumber(x) : null, head: x.headsign || '', agency: x.agencyName || '', sched: Date.parse(sch || t), exp: Date.parse(t || sch),
-    delay: x.realTime ? delayMin(t, sch) : null, cx: !!(x.cancelled || p.cancelled), track: p.track, trackSched: p.scheduledTrack, tripId: x.tripId};
+  const col = x.routeColor && /^[0-9a-f]{6}$/i.test(x.routeColor) ? '#' + x.routeColor : null;
+  return {g, line: g === 'metro' && /^\d{1,2}$/.test(line) ? 'M' + line : line, num: g === 'treno' ? trainNumber(x) : null, head: niceStop(x.headsign || ''), agency: x.agencyName || '',
+    sched: Date.parse(sch || t), exp: Date.parse(t || sch), color: col, textColor: col && x.routeTextColor && /^[0-9a-f]{6}$/i.test(x.routeTextColor) ? '#' + x.routeTextColor : '#fff',
+    delay: x.realTime ? delayMin(t, sch) : null, cx: !!(x.cancelled || p.cancelled), track: p.track, trackSched: p.scheduledTrack, trackReal: !!(x.realTime && p.track), tripId: x.tripId,
+    alerts: [...(x.alerts || []), ...(p.alerts || [])]};
 }
 const titleCase = s => String(s || '').toLowerCase().replace(/(^|[\s\u0027\x28\-.\/])(\p{L})/gu, (m, a, c) => a + c.toUpperCase());
 // Unisce i ritardi di ViaggiaTreno (per numero di treno) e aggiunge i treni che mancano nei dati degli orari
@@ -2305,34 +2527,36 @@ function mergeVt(rows, vt, from = 0){
     const v = r.num && byN.get(String(r.num)); if (!v) return r;
     used.add(String(v.n));
     const delay = v.delay != null ? v.delay : r.delay;
-    return {...r, delay, exp: delay != null ? r.sched + delay * 60000 : r.exp, cx: r.cx || v.cancelled, track: v.track || v.trackSched || r.track,
+    return {...r, delay, exp: delay != null ? r.sched + delay * 60000 : r.exp, cx: r.cx || v.cancelled, track: v.track || v.trackSched || r.track, trackReal: !!v.track || r.trackReal,
       trackSched: v.trackSched || r.trackSched, vt: true, notStarted: v.delay == null && !v.cancelled, o: v.o, d: v.d};
   });
   for (const v of vt){
     if (used.has(String(v.n)) || !v.sched || v.sched + Math.max(0, v.delay || 0) * 60000 < from - 2 * 60000) continue;
-    rows.push({g:'treno', line: (v.cat || 'Treno').trim(), num: String(v.n), head: titleCase(stArr ? v.origin : v.dest), agency: v.client || '', sched: v.sched,
+    rows.push({g:'treno', line: (v.cat || 'Treno').trim(), num: String(v.n), head: niceStop(stArr ? v.origin : v.dest), agency: v.client || '', sched: v.sched, trackReal: !!v.track,
       exp: v.delay != null ? v.sched + v.delay * 60000 : v.sched, delay: v.delay, cx: v.cancelled, track: v.track || v.trackSched, trackSched: v.trackSched,
       vt: true, vtOnly: true, notStarted: v.delay == null && !v.cancelled, o: v.o, d: v.d});
   }
   return rows.sort((a, b) => a.sched - b.sched);
 }
-// Una riga: orario atteso grande, destinazione, binario; sotto ritardo, linea · operatore, orario previsto
+// Una riga: orario grande e sotto il ritardo; destinazione e sotto linea · numero · operatore; binario e sotto "previsto"
 function boardRow(r){
   const iso = ms => new Date(ms).toISOString(), d = r.delay;
   const trackChanged = r.track && r.trackSched && r.trackSched !== r.track;
-  const del = r.cx ? '<span class="bdel canc">Soppresso</span>'
-    : d == null ? `<span class="bdel" style="color:var(--mute);font-weight:500" title="senza dati in tempo reale">${r.notStarted ? 'non ancora partito' : 'programmato'}</span>`
+  const del = r.cx ? '<span class="bdel canc">soppresso</span>'
+    : d == null ? `<span class="bdel na" title="senza dati in tempo reale">${r.notStarted ? 'non partito' : 'da orario'}</span>`
     : d > 0 ? `<span class="bdel late">+${d}′</span>` : d < 0 ? `<span class="bdel ontime">${d}′</span>` : '<span class="bdel ontime">in orario</span>';
-  const nm = r.num && !r.line.includes(r.num) ? ' ' + r.num : '';
-  const open = r.tripId ? ` type="button" data-trip="${esc(r.tripId)}" data-tripname="${esc(r.line + nm)}"`
+  const nm = r.num && !String(r.line).includes(r.num) ? r.num : '';
+  const lb = r.color ? `<span class="lb" style="background:${esc(r.color)};color:${esc(r.textColor)}">${esc(r.line)}</span>` : `<b>${esc(r.line)}</b>`;
+  const open = r.tripId ? ` type="button" data-trip="${esc(r.tripId)}" data-tripname="${esc(r.line + (nm ? ' ' + nm : ''))}"`
     : r.vtOnly && r.num ? ` type="button" data-train="${esc(r.num)}"${r.o ? ` data-o="${esc(r.o)}" data-d="${esc(r.d)}"` : ''}` : '';
   const tag = open ? 'button' : 'div';
+  const tr = r.track ? `<span class="bp ${r.trackReal || trackChanged ? 'real' : 'plan'}" title="${trackChanged ? 'Binario cambiato: era ' + esc(r.trackSched) : r.trackReal ? 'Binario confermato' : 'Binario previsto'}">Bin. ${esc(r.track)}</span>` : '<span></span>';
   return `<${tag} class="brow${r.cx ? ' cx' : ''}"${open}>
     <span class="bt${d > 0 && !r.cx ? ' late' : ''}">${fmtT(iso(r.exp))}</span>
     <span class="bd">${stArr ? '<span class="sub" style="font-weight:500;font-size:15px">da </span>' : ''}${esc(r.head || '–')}</span>
-    ${r.track ? `<span class="bp${trackChanged ? ' real' : ''}" title="${trackChanged ? 'Binario cambiato: era ' + esc(r.trackSched) : 'Binario'}">Bin. ${esc(r.track)}</span>` : '<span></span>'}
+    ${tr}
     ${del}
-    <span class="bs">${ICON[r.g] || '🚏'} <b>${esc(r.line)}</b>${esc(nm)}${r.agency ? ' · ' + esc(r.agency) : ''}</span>
+    <span class="bs">${ICON[r.g] || '🚏'} ${lb}${nm ? ' ' + esc(nm) : ''}${r.agency ? ' · ' + esc(r.agency) : ''}</span>
     ${d > 0 && !r.cx ? `<span class="bx">previsto ${fmtT(iso(r.sched))}</span>` : '<span></span>'}
   </${tag}>`;
 }
@@ -2374,20 +2598,24 @@ function paintBoard(keepY){
   const list = mergeVt(bs.rows, bs.vt, refState.station ? Date.parse(refState.station) : Date.now());
   const now = new Date().toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit', timeZone:TZ});
   const fk = 'station:' + stSel.id, fav = isFav(fk);
-  const vtNote = bs.vt && bs.vtStation ? ` · ritardi e binari dei treni: ViaggiaTreno${list.some(r => r.vtOnly) ? ' (anche i treni che mancano negli orari)' : ''}`
-    : bs.vtErr ? ' · ritardi dei treni non disponibili ora' : '';
-  out.innerHTML = `<div class="boardhead"><h2>${esc(stSel.name)}</h2>
-      ${bs.vtStation ? `<button type="button" class="iconbtn" id="strec" aria-label="Registra i ritardi di questa stazione" title="Registra i ritardi"><svg class="i"><use href="#ic-chart"/></svg></button>` : ''}
-      <button type="button" class="iconbtn favbtn${fav ? ' fav' : ''}" data-fav="${esc(fk)}" data-favtype="station" data-favlabel="${esc(stSel.name)}" data-favdata="${esc(JSON.stringify(stSel))}" aria-pressed="${fav}" aria-label="Stazione preferita" title="Stazione preferita">${fav ? '★' : '☆'}</button>
-      <button type="button" class="iconbtn" id="strefresh" aria-label="Aggiorna il tabellone" title="Aggiorna"><svg class="i"><use href="#ic-refresh"/></svg></button></div>
-    <div class="boardsub">${stArr ? 'Arrivi' : 'Partenze'} ${refState.station ? 'dalle ' + esc(refLabel('station')) : 'da adesso'} · aggiornato alle ${now}${refState.station ? '' : ' · si aggiorna da solo'}${vtNote}</div>` +
-    (list.length ? `<div class="brd">${list.map(boardRow).join('')}</div>
-      <div class="sub" style="font-size:14px;margin-top:10px">Tocca una riga per seguire la corsa. Orario in rosso = ritardo; binario evidenziato = cambiato rispetto al previsto.</div>` : '<div class="msg">Nessun passaggio nelle prossime ore.</div>');
+  $('#stName').textContent = stSel.name;
+  $('#stWhenLab').textContent = refState.station ? refLabel('station') : 'Adesso';
+  $('#stIcons').innerHTML = `${bs.vtStation ? `<button type="button" class="iconbtn" id="strec" aria-label="Registra i ritardi di questa stazione" title="Registra i ritardi"><svg class="i"><use href="#ic-chart"/></svg></button>` : ''}
+    <button type="button" class="iconbtn favbtn${fav ? ' fav' : ''}" data-fav="${esc(fk)}" data-favtype="station" data-favlabel="${esc(stSel.name)}" data-favdata="${esc(JSON.stringify(stSel))}" aria-pressed="${fav}" aria-label="Preferita" title="Preferita">${fav ? '★' : '☆'}</button>
+    <button type="button" class="iconbtn" id="strefresh" aria-label="Aggiorna il tabellone" title="Aggiorna"><svg class="i"><use href="#ic-refresh"/></svg></button>`;
+  // avvisi della fermata, quando la fonte li fornisce (lavori, variazioni, scioperi)
+  const al = new Map();
+  for (const r of list) for (const a of (r.alerts || [])){ const h = (a.headerText || a.descriptionText || '').trim(); if (h && !al.has(h)) al.set(h, a); }
+  $('#stAlerts').innerHTML = al.size ? `<details class="stalert"><summary>⚠️ ${esc([...al.keys()][0])}${al.size > 1 ? ` <span style="color:var(--warn)">+${al.size - 1}</span>` : ''}</summary>${[...al.values()].map(a => `<p><b>${esc(a.headerText || '')}</b> ${esc(a.descriptionText || '')}</p>`).join('')}</details>` : '';
+  const anyTrack = list.some(r => r.track);
+  const src = bs.vt && bs.vtStation ? `Ritardi e binari dei treni: ViaggiaTreno${list.some(r => r.vtOnly) ? ' (anche i treni che mancano negli orari)' : ''}.` : bs.vtErr ? 'Ritardi dei treni non disponibili ora.' : '';
+  out.innerHTML = (list.length ? `<div class="brd">${list.map(boardRow).join('')}</div>` : `<div class="msg">Nessun ${stArr ? 'arrivo' : 'passaggio'} nelle prossime ore.</div>`) +
+    (anyTrack ? `<div class="card legend"><b>Binari</b><div><span class="bp real">Bin.</span> confermato o cambiato</div><div><span class="bp plan">Bin.</span> previsto dall'orario</div></div>` : '') +
+    `<div class="upd">Aggiornato alle ${now}${refState.station ? '' : ' · si aggiorna da solo'}<br><small>Tocca una riga per seguire la corsa. ${src}</small></div>`;
   $('#strefresh').onclick = e => { e.preventDefault(); loadBoard(); };
   $('#strec')?.addEventListener('click', () => openRec({kind:'station', code: bs.vtStation.id, label: bs.vtStation.name}));
-  bindFavButtons(out);
+  bindFavButtons($('#stIcons'));
   if (keepY != null) window.scrollTo(0, keepY);
-  else out.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
 /* ---------- Ponte dati (api.php su hosting PHP) ---------- */
@@ -2554,7 +2782,8 @@ function bindFavButtons(root){
 const FAV_ICON = {line:'lines', train:'train', station:'board'};
 function renderFavs(){
   const list = favs();
-  for (const [type, boxId] of [['line','favlines'], ['train','favtrains'], ['station','favstations']]){
+  if (typeof renderStRecent === 'function' && $('#stHome')) renderStRecent();       // stazioni e fermate: elenco della scheda Stazioni
+  for (const [type, boxId] of [['line','favlines'], ['train','favtrains']]){
     const box = $('#' + boxId); if (!box) continue;
     const items = list.filter(f => f.type === type);
     const title = type === 'line' ? 'Linee preferite' : type === 'train' ? 'Treni preferiti' : 'Stazioni preferite';

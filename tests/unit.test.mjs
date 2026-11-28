@@ -37,7 +37,7 @@ const names = ['RAIL', 'modeGroup', 'apiModes', 'TICKETS', 'ticketLinks', 'TZ', 
   'parseLineQuery', 'decodePolyline', 'delayMin', 'ERR_MSG', 'NetError', 'fetchT', 'httpKind', 'OPTIONAL_PARAMS',
   'fmtT', 'titleCase', 'dmy', 'hm', 'SRC_TXT', 'recCsv', 'recStats', 'DELAY_BINS', 'delayHistogram', 'groupBy', 'tripsByDay', 'mergeVt', 'pt',
   'easter', 'FESTIVI', 'dayType', 'WD_TXT', 'dayLabel', 'verCmp', 'addDays', 'COV_GAP', 'coverage',
-  'fmtD', 'fmtDur', 'ICON', 'NAME', 'TRIP_WD', 'daysText', 'plusDay', 'nextOccurrence', 'tripPick', 'itinText', 'icsFor', 'niceStop', 'niceLine', 'xferInfo'];
+  'fmtD', 'fmtDur', 'ICON', 'NAME', 'TRIP_WD', 'daysText', 'plusDay', 'nextOccurrence', 'tripPick', 'itinText', 'icsFor', 'niceStop', 'niceLine', 'xferInfo', 'BYDAY', 'romeLocal', 'VTZ_ROME', 'remindIcs'];
 const ctx = { console, URLSearchParams, Intl, Date, Math, AbortController, DOMException, setTimeout, clearTimeout, last: null, stArr: false };
 vm.createContext(ctx);
 for (const n of names) vm.runInContext(grab(n).replace(/^const /, 'var ').replace(/^class (\w+)/, 'var $1 = class $1'), ctx);
@@ -331,6 +331,23 @@ await test('cambio: margine al netto del tratto a piedi, coincidenza a rischio s
   assert.equal(x.at, 'Milano Romolo'); assert.equal(x.to, 'Romolo'); assert.equal(x.walkMin, 2); assert.equal(x.margin, 1);
   x = ctx.xferInfo(p, { from: { name: 'ROMOLO', departure: '2026-11-30T07:19:00Z' } }, w);
   assert.ok(x.margin < 0);
+});
+
+console.log('Rilascio 3.0.0');
+await test('Avvisami: evento con ora italiana, ricorrenza settimanale nei giorni scelti, avviso N minuti prima', () => {
+  const l = { mode: 'REGIONAL_RAIL', displayName: 'R31 10018', headsign: 'MILANO ROGOREDO', tripId: 'x',
+    from: { name: 'ABBIATEGRASSO', track: '1', departure: '2026-11-28T04:56:00Z', scheduledDeparture: '2026-11-28T04:54:00Z' },
+    to: { name: 'MILANO ROGOREDO', arrival: '2026-11-28T05:34:00Z', scheduledArrival: '2026-11-28T05:34:00Z' } };   // sabato 05:54 in Italia
+  let ics = ctx.remindIcs(l, 'v5', { weekly: true, days: [1, 2, 3, 4, 5], before: 30, nowMs: 0 });
+  assert.match(ics, /\r\nDTSTART;TZID=Europe\/Rome:20261130T055400\r\n/, 'orario programmato, primo giorno scelto: lunedì 30');
+  assert.match(ics, /\r\nDTEND;TZID=Europe\/Rome:20261130T063400\r\n/);
+  assert.match(ics, /\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR\r\n/);
+  assert.match(ics, /\r\nTRIGGER:-PT30M\r\n/); assert.match(ics, /BEGIN:VTIMEZONE\r\nTZID:Europe\/Rome/);
+  assert.match(ics, /SUMMARY:🚆 R31 10018 → Milano Rogoredo · Abbiategrasso/);
+  ics = ctx.remindIcs(l, 'v5', { weekly: false, before: 15, nowMs: 0 });
+  assert.match(ics, /DTSTART;TZID=Europe\/Rome:20261128T055400/); assert.ok(!/RRULE:FREQ=WEEKLY/.test(ics)); assert.match(ics, /TRIGGER:-PT15M/);
+  const summer = { ...l, from: { ...l.from, scheduledDeparture: '2027-06-01T03:54:00Z' }, to: { ...l.to, scheduledArrival: '2027-06-01T04:34:00Z' } };
+  assert.match(ctx.remindIcs(summer, 'v5', { nowMs: 0 }), /DTSTART;TZID=Europe\/Rome:20270601T055400/, 'ora legale: sempre 05:54');
 });
 
 console.log(`\n${passed} passati, ${failed} falliti`);

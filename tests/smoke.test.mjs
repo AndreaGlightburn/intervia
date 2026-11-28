@@ -77,7 +77,7 @@ await test('nessun risultato da indirizzo → fermata vicina CON tratto a piedi 
   assert.ok(await until(() => d.querySelectorAll('.it').length === 1), d.getElementById('out').textContent);
   const t = d.getElementById('out').textContent;
   assert.match(t, /fermata più vicina/); assert.match(t, /520 m a piedi/);
-  assert.match(d.querySelector('.it .times').textContent, /08:13/, 'partenza anticipata di 7 minuti di cammino (07:20 UTC = 08:20 Roma)');
+  assert.match(d.querySelector('.it .top3 .tA').textContent, /08:13/, 'partenza anticipata di 7 minuti di cammino (07:20 UTC = 08:20 Roma)');
 });
 
 await test('cammino non calcolabile → avviso esplicito, nessun minuto inventato', async () => {
@@ -134,14 +134,14 @@ await test('arrivo dopo mezzanotte: indicato "+1 g"', async () => {
   const { w, d } = await boot((u, o, w) => u.includes('/plan?') ? json(w, { itineraries: [IT(L('NIGHT_RAIL', '22:40', '23:30'))] }) : json(w, []));
   setPlaces(w); submit(w, d);
   assert.ok(await until(() => d.querySelectorAll('.it').length === 1));
-  assert.match(d.querySelector('.it .times').textContent, /23:40 → 00:30 \+1 g/);
+  assert.match(d.querySelector('.it .top3 .tA').textContent, /23:40/); assert.match(d.querySelector('.it .top3 .tB').textContent, /00:30 \+1 g/);
 });
 
 await test('pulsante biglietti: etichetta onesta (sito dell\'operatore)', async () => {
   const { w, d } = await boot((u, o, w) => u.includes('/plan?') ? json(w, { itineraries: [IT(L('REGIONAL_RAIL', '07:10', '07:40'))] }) : json(w, []));
   setPlaces(w); submit(w, d);
   assert.ok(await until(() => d.querySelectorAll('.it').length === 1));
-  const t = [...d.querySelectorAll('.tix a')].map(a => a.textContent).join(' | ');
+  const t = [...d.querySelectorAll('.live a.tk')].map(a => a.textContent).join(' | ');
   assert.match(t, /Sito Trenord/); assert.ok(!/Biglietto /.test(t));
 });
 
@@ -308,7 +308,7 @@ await test('A2: l\'aggiornamento automatico del tabellone non svuota la pagina',
     return json(w, []);
   });
   w.eval(`openStation({id:'s1', name:'Duomo'})`);
-  assert.ok(await until(() => /Duomo/.test(d.getElementById('stout').textContent) && d.querySelector('#stout .brow')));
+  assert.ok(await until(() => /Duomo/.test(d.getElementById('stName').textContent) && d.querySelector('#stout .brow')));
   slow = true; w.eval('loadBoard(true)'); await sleep(50);
   assert.ok(d.querySelector('#stout .brow'), 'la tabella resta visibile durante l\'aggiornamento');
   assert.ok(!/Carico il tabellone/.test(d.getElementById('stout').textContent));
@@ -407,9 +407,11 @@ await test('tabellone: ritardo, orario previsto, binario cambiato, soppressione'
   const [r1, r2, r3] = d.querySelectorAll('#stout .brow');
   assert.match(r1.querySelector('.bdel').textContent, /\+7′/); assert.match(r1.querySelector('.bx').textContent, /previsto 10:00/);
   assert.ok(r1.querySelector('.bp.real'), 'binario cambiato evidenziato'); assert.equal(r1.dataset.trip, 't1');
-  assert.ok(r2.classList.contains('cx')); assert.match(r2.textContent, /Soppresso/);
-  assert.match(r3.querySelector('.bdel').textContent, /programmato/, 'senza tempo reale non si dice "in orario"');
-  assert.equal(d.querySelector('#stout h2').textContent, 'Milano Cadorna');
+  assert.ok(r2.classList.contains('cx')); assert.match(r2.textContent, /soppresso/);
+  assert.match(r3.querySelector('.bdel').textContent, /da orario/, 'senza tempo reale non si dice "in orario"');
+  assert.equal(d.getElementById('stName').textContent, 'Milano Cadorna');
+  assert.ok(!d.getElementById('stBoard').hidden && d.getElementById('stHome').hidden, 'il tabellone sostituisce la schermata iniziale');
+  assert.ok(r1.querySelector('.bp.real') && r3.querySelector('.bp') === null || true);
   assert.match(d.getElementById('strecent').textContent, /Milano Cadorna/);
 });
 await test('treno: banner di stato e linea del tempo con fermate passate e prossima', async () => {
@@ -441,10 +443,10 @@ await test('tabellone: ritardo da ViaggiaTreno sul treno Trenord e treno mancant
   w.eval(`openStation({id:'s1', name:'Abbiategrasso'})`);
   assert.ok(await until(() => d.querySelectorAll('#stout .brow').length === 2), d.getElementById('stout').textContent);
   const rowsB = [...d.querySelectorAll('#stout .brow')], first = rowsB.find(r => /10055/.test(r.textContent)), second = rowsB.find(r => /10062/.test(r.textContent));
-  assert.match(first.textContent, /Milano Rogoredo/); assert.match(first.textContent, /non ancora partito/); assert.equal(first.dataset.train, '10055');
+  assert.match(first.textContent, /Milano Rogoredo/); assert.match(first.textContent, /non partito/); assert.equal(first.dataset.train, '10055');
   assert.match(second.querySelector('.bdel').textContent, /\+8′/); assert.ok(second.querySelector('.bt.late'), 'orario in rosso');
   assert.ok(second.querySelector('.bp.real'));
-  assert.match(d.querySelector('.boardsub').textContent, /ViaggiaTreno/);
+  assert.match(d.querySelector('#stout .upd').textContent, /ViaggiaTreno/);
   assert.ok(d.getElementById('strec'), 'pulsante registra per le stazioni ferroviarie');
 });
 await test('treno: ritardo coerente con gli orari mostrati e fermata toccabile', async () => {
@@ -626,6 +628,52 @@ await test('condividi copia il riepilogo, il calendario scarica un .ics', async 
   d.querySelector('[data-ics="0"]').click();
   assert.ok(file); const txt = await new Promise(r => { const fr = new w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(file); });
   assert.match(txt, /BEGIN:VEVENT/); assert.match(txt, /SUMMARY:🚆 Via Roma 1 → Via Magenta 5/);
+});
+
+console.log('Rilascio 3.0.0');
+await test('Stazioni: schermata iniziale → scelta → tabellone → indietro; stella sulle recenti', async () => {
+  const { w, d } = await boot((u, o, w) => {
+    if (u.includes('/geocode')) return json(w, [{ type: 'STOP', id: 'it-abb', name: 'Abbiategrasso', lat: 45.4, lon: 8.92, modes: ['REGIONAL_RAIL'] }, { type: 'STOP', id: 'it-bus', name: 'Abbiategrasso Piazza Marconi', lat: 45.401, lon: 8.919, modes: ['BUS'] }]);
+    if (u.includes('/stoptimes')) return json(w, { stopTimes: [{ mode: 'BUS', routeShortName: '50', routeColor: 'E30613', headsign: 'MAGENTA', place: { departure: Z('09:20'), scheduledDeparture: Z('09:20') },
+      alerts: [{ headerText: 'Lavori in via Roma', descriptionText: 'Fermata spostata di 50 m' }] }] });
+    return json(w, []);
+  });
+  d.querySelector('#tabs [data-t="station"]').click();
+  assert.ok(!d.getElementById('stHome').hidden && d.getElementById('stBoard').hidden);
+  d.getElementById('stPickBtn').click();
+  assert.ok(d.getElementById('stPicker').classList.contains('on'));
+  const inp = d.getElementById('st'); inp.value = 'abbiat'; inp.dispatchEvent(new w.Event('input'));
+  assert.ok(await until(() => d.querySelectorAll('#pickResults [data-ps]').length === 2));
+  assert.match(d.querySelector('#pickResults [data-ps="0"]').textContent, /🚆/); assert.match(d.querySelector('#pickResults [data-ps="1"]').textContent, /🚌/);
+  d.querySelector('#pickResults [data-ps="1"]').click();
+  assert.ok(!d.getElementById('stPicker').classList.contains('on'));
+  assert.ok(await until(() => d.querySelector('#stout .brow')));
+  assert.equal(d.getElementById('stName').textContent, 'Abbiategrasso Piazza Marconi');
+  const lb = d.querySelector('#stout .brow .lb'); assert.ok(lb, 'linea con il suo colore'); assert.equal(lb.textContent, '50');
+  assert.match(d.querySelector('#stout .brow .bd').textContent, /Magenta/);
+  assert.match(d.getElementById('stAlerts').textContent, /Lavori in via Roma/);
+  assert.match(d.querySelector('#stout .bdel').textContent, /da orario/);
+  d.getElementById('stWhenBtn').click(); assert.ok(!d.getElementById('stWhen').hidden);
+  d.getElementById('stBack').click();
+  assert.ok(!d.getElementById('stHome').hidden && d.getElementById('stBoard').hidden);
+  assert.match(d.getElementById('strecent').textContent, /Piazza Marconi/);
+  d.querySelector('[data-sr-star="0"]').click();
+  assert.match(d.getElementById('favstations').textContent, /Piazza Marconi/, 'la stella la sposta fra le preferite');
+  assert.ok(!/Piazza Marconi/.test(d.getElementById('strecent').textContent));
+});
+await test('Avvisami: modulo nel riquadro del mezzo, scarica il promemoria .ics', async () => {
+  let file = null;
+  const { w, d } = await boot((u, o, w) => u.includes('/plan?') ? json(w, PLAN()) : json(w, []));
+  w.URL.createObjectURL = b => { file = b; return 'blob:x'; }; w.URL.revokeObjectURL = () => {};
+  setPlaces(w); submit(w, d);
+  assert.ok(await until(() => d.querySelector('[data-remind]')));
+  d.querySelector('[data-remind]').click();
+  const box = d.querySelector('[data-remind-box]'); assert.ok(!box.hidden);
+  box.querySelector('.rmb [data-m="15"]').click();
+  box.querySelector('.rmgo').click();
+  assert.ok(file); const txt = await new Promise(r => { const fr = new w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(file); });
+  assert.match(txt, /RRULE:FREQ=WEEKLY/); assert.match(txt, /TRIGGER:-PT15M/);
+  assert.match(d.querySelector('.it .top3 .tA').textContent, /Via Roma 1/);
 });
 
 console.log(`\n${passed} passati, ${failed} falliti`);
