@@ -163,7 +163,7 @@ if (in_array($a, ['lines', 'line', 'citylines', 'diag'], true)) rate_limit('heav
 housekeeping();
 
 /* ---------- Verifica ---------- */
-if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.1.1', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php')]);
+if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.1.2', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
 if ($a === 'diag') {   // verifica in PARALLELO se il server raggiunge le fonti (risposta entro ~10 s)
     @set_time_limit(30);
     $q = rawurlencode('[out:json][timeout:5];node(1);out;');
@@ -537,7 +537,10 @@ function rec_auth($a) {
 }
 function rec_db() {
     if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) fail('Il server non ha SQLite (PDO): chiedi ad Aruba o usa un altro hosting', 503);
-    $db = new PDO('sqlite:' . data_dir('rec') . '/ritardi.sqlite');
+    $dir = data_dir('rec');
+    // mai nella cartella temporanea del sistema: il provider può svuotarla e i dati del periodo andrebbero persi
+    if (strpos($dir, __DIR__ . '/cache') !== 0) fail('La cartella intervia/cache sul server non è scrivibile: le registrazioni non possono salvare i dati in modo permanente. Dal File Manager di Aruba dai i permessi di scrittura alla cartella intervia (o crea intervia/cache).', 503);
+    $db = new PDO('sqlite:' . $dir . '/ritardi.sqlite');
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     $db->exec('PRAGMA busy_timeout = 10000');
