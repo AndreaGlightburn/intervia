@@ -34,6 +34,10 @@ if ($origin && in_array(rtrim($origin, '/'), $ALLOWED, true)) {
 }
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
+// risposte sempre fresche: né il proxy di Aruba né il browser devono riusare un tabellone o un ping vecchio
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') { http_response_code(204); exit; }
 
 function data_dir($sub) {
@@ -165,7 +169,7 @@ if (in_array($a, ['lines', 'line', 'citylines', 'diag'], true)) rate_limit('heav
 housekeeping();
 
 /* ---------- Verifica ---------- */
-if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.2.0', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
+if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.2.1', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
 if ($a === 'diag') {   // verifica in PARALLELO se il server raggiunge le fonti (risposta entro ~10 s)
     @set_time_limit(30);
     $q = rawurlencode('[out:json][timeout:5];node(1);out;');
