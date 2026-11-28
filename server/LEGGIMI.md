@@ -5,7 +5,7 @@ Serve alle schede **Stazioni** (ritardi e binari dei treni), **Treni** (andament
 ## Installazione su Aruba
 1. Con il File Manager di Aruba (o FTP) crea la cartella `intervia` nella radice del sito `www.iz2oii.eu`.
 2. Carica dentro il file `api.php` (sostituisci quello vecchio).
-3. Apri https://www.iz2oii.eu/intervia/api.php?a=ping — deve comparire `{"ok":true,"version":"2.1.2","sqlite":true,...}`.
+3. Apri https://www.iz2oii.eu/intervia/api.php?a=ping — deve comparire `{"ok":true,"version":"2.1.3","sqlite":true,...}`.
    Se `sqlite` è `false`, il piano Aruba non ha SQLite: le registrazioni dei ritardi non possono funzionare (il resto sì).
 
 Indirizzo diverso? Cambialo nell'app: **Informazioni → Server dati**.
@@ -38,6 +38,7 @@ Il piano base di Aruba non ha lavori pianificati: ci pensa cron-job.org, che "vi
 - Per ogni treno già passato rilegge l'andamento e salva l'**orario reale** di passaggio in quella stazione (dato definitivo). Se dopo 6 ore l'orario reale manca, resta l'ultimo ritardo letto sul tabellone, segnato come tale nei dati.
 - I dati stanno in `intervia/cache/rec/ritardi.sqlite` (la cartella `cache` è protetta da `.htaccess`). Massimo 30 registrazioni, ognuna lunga al massimo un anno.
 - Il report si scarica dall'app in qualsiasi momento: durante il periodo è parziale, alla fine è completo.
+- "Interrompi" (solo gestori) ferma la raccolta prima del tempo: i dati restano e il periodo finisce quel giorno.
 
 ## Versione 2.0
 - Limite di richieste per IP (90/min; 12/min per l'elenco linee di una città e la diagnostica; 40/min per linee e fermate). L'IP non viene salvato in chiaro.

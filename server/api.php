@@ -13,7 +13,7 @@
  *   api.php?a=ping                               verifica funzionamento
  *
  *   Registrazione dei ritardi (richiedono la chiave in config.php, inviata in POST come k=…):
- *   POST a=rec_list | rec_add | rec_del | rec_data          gestione e dati dall'app
+ *   POST a=rec_list | rec_add | rec_stop | rec_del | rec_data   gestione e dati dall'app
  *   api.php?a=collect&k=CHIAVE                    raccolta, da chiamare ogni 10–15 minuti (cron-job.org)
  */
 
@@ -157,13 +157,13 @@ function vt($path, $ttl) {
 }
 
 $a = $_GET['a'] ?? '';
-if (!in_array($a, ['ping', 'diag', 'train', 'info', 'strikes', 'lines', 'line', 'citylines', 'board', 'stsearch', 'rec_list', 'rec_add', 'rec_del', 'rec_data', 'collect'], true)) fail('Azione non valida', 400);
+if (!in_array($a, ['ping', 'diag', 'train', 'info', 'strikes', 'lines', 'line', 'citylines', 'board', 'stsearch', 'rec_list', 'rec_add', 'rec_del', 'rec_data', 'rec_stop', 'collect'], true)) fail('Azione non valida', 400);
 rate_limit('all', 90);
 if (in_array($a, ['lines', 'line', 'citylines', 'diag'], true)) rate_limit('heavy', $a === 'citylines' || $a === 'diag' ? 12 : 40);
 housekeeping();
 
 /* ---------- Verifica ---------- */
-if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.1.2', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
+if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.1.3', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
 if ($a === 'diag') {   // verifica in PARALLELO se il server raggiunge le fonti (risposta entro ~10 s)
     @set_time_limit(30);
     $q = rawurlencode('[out:json][timeout:5];node(1);out;');
@@ -530,7 +530,7 @@ function rec_auth($a) {
     $me = null;
     foreach (rec_cfg() as $u) if ($k !== '' && hash_equals($u['key'], $k)) { $me = $u; break; }
     if (!$me) { usleep(300000); fail('Chiave delle registrazioni errata', 403); }
-    $allowed = ['collect' => ['cron', 'gestore'], 'rec_add' => ['gestore'], 'rec_del' => ['gestore'], 'rec_list' => ['gestore', 'lettore'], 'rec_data' => ['gestore', 'lettore']];
+    $allowed = ['collect' => ['cron', 'gestore'], 'rec_add' => ['gestore'], 'rec_stop' => ['gestore'], 'rec_del' => ['gestore'], 'rec_list' => ['gestore', 'lettore'], 'rec_data' => ['gestore', 'lettore']];
     if (!in_array($me['role'], $allowed[$a], true))
         fail($me['role'] === 'lettore' ? 'La tua chiave è di sola lettura: puoi scaricare report e dati, non creare o eliminare registrazioni.' : 'Questa chiave serve solo alla raccolta automatica.', 403);
     return $me;
@@ -551,7 +551,7 @@ function rec_db() {
         o TEXT, d INTEGER, seen INTEGER, PRIMARY KEY (rec_id, day, train, station_id, kind))');
     return $db;
 }
-function rec_status($r, $today) { return $today < $r['start'] ? 'attesa' : ($today > $r['end'] ? 'completata' : 'in corso'); }
+function rec_status($r, $today) { return !empty($r['stopped']) || $today > $r['end'] ? 'completata' : ($today < $r['start'] ? 'attesa' : 'in corso'); }
 function day_of($ms) { return date('Y-m-d', intdiv((int)$ms, 1000)); }
 
 // Salva/aggiorna un'osservazione senza mai cancellare un dato definitivo
@@ -638,10 +638,11 @@ function collect_rec($db, $r, $deadline) {
     }
 }
 
-if (in_array($a, ['rec_list', 'rec_add', 'rec_del', 'rec_data', 'collect'], true)) {
+if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'collect'], true)) {
     $me = rec_auth($a);
     $db = rec_db();
-    try { $db->exec('ALTER TABLE recs ADD COLUMN created_by TEXT'); } catch (Throwable $e) {}   // colonna aggiunta in 2.1
+    try { $db->exec('ALTER TABLE recs ADD COLUMN created_by TEXT'); } catch (Throwable $e) {}   // colonne aggiunte dopo la 2.1.0
+    try { $db->exec('ALTER TABLE recs ADD COLUMN stopped INTEGER'); } catch (Throwable $e) {}
     $today = date('Y-m-d');
     if ($a === 'collect') {
         ignore_user_abort(true); @set_time_limit(60);
@@ -649,7 +650,7 @@ if (in_array($a, ['rec_list', 'rec_add', 'rec_del', 'rec_data', 'collect'], true
         $lock = @fopen(data_dir('rec') . '/collect.lock', 'c');
         if ($lock && !flock($lock, LOCK_EX | LOCK_NB)) out(['ok' => true, 'note' => 'raccolta già in corso']);
         $done = [];
-        $recs = $db->query("SELECT * FROM recs WHERE start <= date('now', 'localtime') AND end >= date('now', 'localtime', '-1 day') ORDER BY COALESCE(last_run, 0)")->fetchAll();
+        $recs = $db->query("SELECT * FROM recs WHERE stopped IS NULL AND start <= date('now', 'localtime') AND end >= date('now', 'localtime', '-1 day') ORDER BY COALESCE(last_run, 0)")->fetchAll();
         foreach ($recs as $r) {
             if (time() > $deadline) break;
             $err = null;
@@ -694,6 +695,13 @@ if (in_array($a, ['rec_list', 'rec_add', 'rec_del', 'rec_data', 'collect'], true
     $id = (int)($_POST['id'] ?? 0);
     $r = $db->prepare('SELECT * FROM recs WHERE id = ?'); $r->execute([$id]); $r = $r->fetch();
     if (!$r) fail('Registrazione non trovata', 404);
+    // Interrompe prima del tempo: la raccolta si ferma, i dati restano, il periodo finisce oggi
+    if ($a === 'rec_stop') {
+        if (!empty($r['stopped'])) out(['ok' => true]);
+        $end = max($r['start'], min($r['end'], $today));
+        $db->prepare('UPDATE recs SET stopped = ?, end = ? WHERE id = ?')->execute([time(), $end, $id]);
+        out(['ok' => true, 'end' => $end]);
+    }
     if ($a === 'rec_del') {
         $db->prepare('DELETE FROM obs WHERE rec_id = ?')->execute([$id]);
         $db->prepare('DELETE FROM recs WHERE id = ?')->execute([$id]);

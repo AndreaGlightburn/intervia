@@ -520,5 +520,25 @@ await test('registrazione appena creata: nessun avviso di raccolta ferma; avviso
   assert.match(b.textContent, /non gira da più di 40 minuti/);
   assert.ok(a.querySelector('[data-pdf]').disabled, 'senza dati il PDF non si può chiedere');
 });
+await test('Interrompi: doppio tocco, poi rec_stop; non compare sulle registrazioni completate', async () => {
+  let stopped = null, done = false; const now = Date.now() / 1000;
+  const { w, d } = await boot((u, o, w) => {
+    if (u.includes('a=rec_stop')) { stopped = new URLSearchParams(o.body).get('id'); done = true; return json(w, { ok: true }); }
+    if (u.includes('a=rec_list')) return json(w, { ok: true, me: { name: 'Andrea', role: 'gestore' }, recs: [
+      { id: 1, kind: 'train', label: 'Treno 2030', start: '2026-11-27', end: done ? '2026-11-28' : '2026-12-26', n: 5, nfinal: 4, status: done ? 'completata' : 'in corso', last_run: now, created: now - 9e4, stopped: done ? now : null },
+      { id: 2, kind: 'train', label: 'Treno 1', start: '2026-10-01', end: '2026-10-31', n: 5, nfinal: 5, status: 'completata', last_run: now, created: now }] });
+    return json(w, []);
+  });
+  w.localStorage.setItem('intervia.reckey', JSON.stringify('giusta-123456'));
+  w.eval('openRec()');
+  assert.ok(await until(() => d.querySelector('[data-rstop="1"]')));
+  assert.ok(!d.querySelector('[data-rstop="2"]'));
+  const b = d.querySelector('[data-rstop="1"]'); b.click();
+  assert.match(b.textContent, /interrompere/); assert.equal(stopped, null, 'primo tocco: solo conferma');
+  b.click();
+  assert.ok(await until(() => stopped === '1'));
+  assert.ok(await until(() => /interrotta il/.test(d.querySelector('[data-rec="1"]')?.textContent || '')));
+  assert.ok(!d.querySelector('[data-rstop="1"]'));
+});
 console.log(`\n${passed} passati, ${failed} falliti`);
 process.exit(failed ? 1 : 0);
