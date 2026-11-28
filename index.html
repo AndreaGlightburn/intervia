@@ -254,6 +254,11 @@ ol.stl li .act button{font-size:13px;border:1px solid var(--line);background:var
 .rec .acts button:disabled{opacity:.45;cursor:default}
 .rec .kpi{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:15px}
 .rec .kpi b{font-size:17px}
+.itacts{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+#mytrips .tstat{margin-top:2px}
+#mytrips .li-tx small{white-space:normal;overflow:visible;text-overflow:clip}
+#mytrips .li-tx small span{display:inline;white-space:normal;overflow:visible}
+#tripForm{margin-bottom:10px}
 .srvver:empty{display:none}
 .srvver.warn{background:var(--warn-bg,#FEF3C7);color:#7C2D12;border-radius:14px;padding:12px 14px;margin:8px 0;font-size:15px}
 .srvver.ok{color:var(--mute);font-size:14px}
@@ -305,6 +310,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
   <symbol id="ic-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/></symbol>
   <symbol id="ic-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
   <symbol id="ic-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+  <symbol id="ic-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></symbol>
   <symbol id="ic-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6M20 16v-9"/></symbol>
   <symbol id="ic-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></symbol>
 </svg>
@@ -375,6 +381,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
     </div>
   </div>
   <button class="go" id="go" type="submit"><svg class="i"><use href="#ic-search"/></svg>Cerca soluzioni</button>
+  <div id="mytrips"></div>
   <div class="sechead" id="recenthead" hidden><span>Ricerche recenti</span><a href="#" id="recentClear">Cancella</a></div>
   <div class="lst" id="recent"></div>
   </form>
@@ -559,7 +566,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
 
 <script>
 'use strict';
-const APP_VERSION = '2.8.0', APP_DATE = '2026-11-27', APP_AUTHOR = 'Pony10';
+const APP_VERSION = '2.9.0', APP_DATE = '2026-11-27', APP_AUTHOR = 'Pony10';
 const API = 'https://api.transitous.org';
 const PLAN_VERSIONS = ['v5', 'v4', 'v3'];
 let planVer = null;           // versione funzionante, scoperta al primo uso
@@ -991,6 +998,163 @@ function armTwice(el, onGo, ms = 5000, armedText = 'Tocca di nuovo per cancellar
 }
 const short = l => esc(String(l || '').split(',')[0]);
 
+/* ---------- I miei tragitti: ricerche ricorrenti con giorni e orario ---------- */
+const TRIP_WD = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+const TRIP_MAX = 10;
+const myTrips = () => store('intervia.mytrips') || [];
+function daysText(days){
+  const s = [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)), k = s.join(',');
+  return k === '1,2,3,4,5' ? 'lun–ven' : k === '1,2,3,4,5,6' ? 'lun–sab' : s.length === 7 ? 'tutti i giorni' : k === '6,0' ? 'sab e dom' : s.map(d => TRIP_WD[d]).join(' ');
+}
+const plusDay = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+// Prossima volta del tragitto: oggi se previsto e non passato da più di 10 minuti, altrimenti il primo giorno previsto
+function nextOccurrence(trip, now = new Date()){
+  const today = romeDay(now);
+  for (let i = 0; i < 8; i++){
+    const day = plusDay(today, i), wd = new Date(day + 'T12:00:00Z').getUTCDay();
+    if (!trip.days.includes(wd)) continue;
+    const iso = romeISO(day, trip.time);
+    if (Date.parse(iso) < now.getTime() - 10 * 60000) continue;
+    return {day, iso, today: i === 0};
+  }
+  return null;
+}
+// Soluzione da mostrare come "stato": rispetta mezzi e cambi del tragitto
+function tripPick(its, trip, occIso, ver){
+  const maxT = trip.maxT === '' || trip.maxT == null ? Infinity : +trip.maxT;
+  const ok = (its || []).filter(it => {
+    const tl = (it.legs || []).filter(l => modeGroup(l.mode, ver) !== 'piedi');
+    return tl.length && tl.length - 1 <= maxT && tl.every(l => (trip.groups || []).includes(modeGroup(l.mode, ver)));
+  });
+  if (trip.arriveBy) return ok.filter(it => Date.parse(it.endTime) <= Date.parse(occIso) + 60000).sort((a, b) => Date.parse(b.endTime) - Date.parse(a.endTime))[0] || null;
+  return ok.filter(it => Date.parse(it.startTime) >= Date.parse(occIso) - 60000).sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))[0] || null;
+}
+// Riga di stato: orari della prossima soluzione, cambi, ritardo / soppressione (solo se il dato è in tempo reale)
+function tripStatusHtml(it, occ, ver){
+  if (!it) return '<span style="color:var(--mute)">nessuna soluzione trovata per la prossima volta</span>';
+  const tl = it.legs.filter(l => modeGroup(l.mode, ver) !== 'piedi'), ch = tl.length - 1, first = tl[0];
+  const canc = it.legs.some(l => l.cancelled || l.from?.cancelled);
+  const d = first && first.realTime ? delayMin(first.from?.departure, first.from?.scheduledDeparture) : null;
+  const state = canc ? '<span class="canc">corsa cancellata</span>' : d == null ? '<span style="color:var(--mute)">orario programmato</span>'
+    : d > 0 ? `<span class="late">+${d}′ in partenza</span>` : '<span class="ontime">in orario</span>';
+  return `${occ.today ? '' : esc(fmtD(it.startTime)) + ' · '}<b>${fmtT(it.startTime)} → ${fmtT(it.endTime)}</b> · ${ch ? ch + (ch === 1 ? ' cambio' : ' cambi') : 'diretto'} · ${state}`;
+}
+const tripStat = {};   // id → {t, html}: stato tenuto 2 minuti
+let tripCtrl = null;
+function renderMyTrips(refresh = false){
+  const box = $('#mytrips'), list = myTrips();
+  if (!list.length){ box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="sechead"><span>I miei tragitti</span></div><div class="lst">${list.map((t, i) => `
+    <div class="li"><button type="button" class="li-main" data-trip-i="${i}"><span class="li-ic"><svg class="i"><use href="#ic-route"/></svg></span>
+      <span class="li-tx"><span>${esc(t.name)}</span><small>${daysText(t.days)} · ${t.arriveBy ? 'arrivo entro' : 'partenza'} ${esc(t.time)}</small>
+      <small class="tstat" data-tid="${esc(t.id)}" style="white-space:normal">${tripStat[t.id]?.html || '<span style="color:var(--mute)">controllo la prossima corsa…</span>'}</small></span>
+      <svg class="i ich" aria-hidden="true"><use href="#ic-chev"/></svg></button>
+      <button type="button" class="ibtn" data-trip-del="${i}" aria-label="Elimina il tragitto ${esc(t.name)}" title="Elimina"><svg class="i"><use href="#ic-trash"/></svg></button></div>`).join('')}</div>`;
+  box.querySelectorAll('[data-trip-i]').forEach(b => b.onclick = () => openMyTrip(myTrips()[+b.dataset.tripI]));
+  box.querySelectorAll('[data-trip-del]').forEach(b => b.onclick = () => armTwice(b, () => { const a = myTrips(); a.splice(+b.dataset.tripDel, 1); store('intervia.mytrips', a); renderMyTrips(); }, 5000, 'Tocca di nuovo per eliminare'));
+  refreshTripStatus(refresh);
+}
+async function refreshTripStatus(force){
+  tripCtrl?.abort(); tripCtrl = new AbortController(); const signal = tripCtrl.signal;
+  await Promise.all(myTrips().slice(0, 6).map(async t => {
+    const put = html => { tripStat[t.id] = {t: Date.now(), html}; const el = [...document.querySelectorAll('.tstat')].find(x => x.dataset.tid === t.id); if (el) el.innerHTML = html; };
+    if (!force && tripStat[t.id] && Date.now() - tripStat[t.id].t < 120000) return;
+    const occ = nextOccurrence(t);
+    if (!occ) return put('<span style="color:var(--mute)">nessun giorno previsto</span>');
+    if (t.from.gps || t.to.gps) return put('<span style="color:var(--mute)">usa la tua posizione: tocca per cercare</span>');
+    try{
+      const {ver, data} = await callPlan({from: t.from.place, to: t.to.place, time: occ.iso, arriveBy: !!t.arriveBy, maxT: t.maxT ?? '', groups: t.groups}, null, signal);
+      put(tripStatusHtml(tripPick(data.itineraries, t, occ.iso, ver), occ, ver));
+    }catch(e){ if (e.name !== 'AbortError') put('<span style="color:var(--mute)">stato non disponibile ora</span>'); }
+  }));
+}
+// Tocco su un tragitto: compila il modulo per la prossima volta e cerca
+async function openMyTrip(t){
+  if (!t) return;
+  for (const k of ['from', 'to']){
+    if (t[k].gps) await useGps(k); else { sel[k] = t[k]; $('#' + k).value = t[k].label; }
+  }
+  const occ = nextOccurrence(t) || {day: romeDay(new Date()), iso: romeISO(romeDay(new Date()), t.time)};
+  $('#date').value = occ.day; $('#time').value = t.time; routeTimeTouched = true;
+  arriveBy = !!t.arriveBy; $('#arrby').querySelectorAll('button').forEach(x => x.classList.toggle('on', (x.dataset.v === '1') === arriveBy));
+  $('#modes').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', (t.groups || []).includes(c.dataset.g)));
+  $('#onlyDirect').checked = t.maxT === '0'; if (t.maxT !== '0') $('#maxT').value = t.maxT ?? ''; syncDirect();
+  if (sel.from && sel.to) $('#f').requestSubmit();
+}
+// Modulo "Salva come tragitto" sotto l'intestazione dei risultati
+function tripForm(){
+  const box = $('#tripForm'); if (!box) return;
+  if (!box.hidden){ box.hidden = true; return; }
+  const wd = new Date(($('#date').value || romeDay(new Date())) + 'T12:00:00Z').getUTCDay();
+  const def = wd === 0 ? [0] : wd === 6 ? [6] : [1, 2, 3, 4, 5];
+  const name = `${short(sel.from?.label)} → ${short(sel.to?.label)}`.replace(/&amp;/g, '&');
+  box.innerHTML = `<label for="tfName">Nome del tragitto</label><input type="text" id="tfName" maxlength="40">
+    <label class="mt">Giorni</label><div class="chips" id="tfDays" role="group" aria-label="Giorni del tragitto">${[1, 2, 3, 4, 5, 6, 0].map(d => `<span class="chip ${def.includes(d) ? 'on' : ''}" data-d="${d}" role="button" tabindex="0" aria-pressed="${def.includes(d)}">${TRIP_WD[d]}</span>`).join('')}</div>
+    <div class="row mt" style="align-items:center;gap:10px"><label for="tfTime" style="margin:0;flex:1">${arriveBy ? 'Arrivo entro le' : 'Partenza alle'}</label><input type="time" id="tfTime" style="flex:0 0 auto;width:auto"></div>
+    <div class="sub" style="font-size:14px;margin-top:6px">Restano salvati anche i mezzi e i cambi scelti per questa ricerca. Tutto resta solo su questo telefono.</div>
+    <button type="button" class="go sm mt" id="tfSave">Salva il tragitto</button><div id="tfMsg" class="mt" role="status"></div>`;
+  $('#tfName').value = name; $('#tfTime').value = $('#time').value || '08:00';
+  box.hidden = false; $('#tfName').focus();
+  $('#tfDays').querySelectorAll('.chip').forEach(c => { const go = () => { c.classList.toggle('on'); c.setAttribute('aria-pressed', c.classList.contains('on')); }; c.onclick = go; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } }; });
+  $('#tfSave').onclick = () => {
+    const days = [...$('#tfDays').querySelectorAll('.chip.on')].map(c => +c.dataset.d), nm = $('#tfName').value.trim(), tm = $('#tfTime').value;
+    if (!nm || !days.length || !tm) return $('#tfMsg').innerHTML = '<span class="canc">Servono nome, almeno un giorno e l\'orario.</span>';
+    const list = myTrips();
+    if (list.length >= TRIP_MAX) return $('#tfMsg').innerHTML = `<span class="canc">Al massimo ${TRIP_MAX} tragitti: eliminane uno.</span>`;
+    list.push({id: Date.now().toString(36), name: nm, from: recentPoint(sel.from), to: recentPoint(sel.to), time: tm, arriveBy: !!arriveBy, days,
+      groups: last ? last.groups : groupsSel(), maxT: last ? String(last.maxT) : maxTSel()});
+    store('intervia.mytrips', list); renderMyTrips();
+    $('#tfMsg').textContent = '✅ Salvato: lo trovi in cima al Percorso, con lo stato della prossima corsa.';
+    setTimeout(() => { box.hidden = true; }, 2500);
+  };
+}
+
+/* ---------- Condividi una soluzione e aggiungila al calendario ---------- */
+// Testo leggibile in chat o mail: orari, mezzi, binari, cambi, stato in tempo reale
+function itinText(it, ver, fromL, toL, nowMs = Date.now()){
+  const legs = it.legs || [], tl = legs.filter(l => modeGroup(l.mode, ver) !== 'piedi'), ch = Math.max(0, tl.length - 1);
+  const out = [`🚆 ${fromL} → ${toL}`, `${fmtD(it.startTime)} · ${fmtT(it.startTime)} → ${fmtT(it.endTime)} (${fmtDur(it.duration)}, ${ch ? ch + (ch === 1 ? ' cambio' : ' cambi') : 'diretto'})`, ''];
+  for (const l of legs){
+    const g = modeGroup(l.mode, ver);
+    if (g === 'piedi'){ out.push(l._missing ? `🚶 tratto a piedi non calcolato fino a ${l.to?.name || ''}` : `🚶 ${Math.max(1, Math.round((l.duration || 0) / 60))} min a piedi fino a ${l.to?.name || ''}`); continue; }
+    const name = l.displayName || l.routeShortName || NAME[g], dd = l.realTime ? delayMin(l.from?.departure, l.from?.scheduledDeparture) : 0;
+    out.push(`${fmtT(l.from?.departure || l.startTime)} ${ICON[g] || ''} ${name}${l.headsign ? ' per ' + l.headsign : ''} da ${l.from?.name || ''}${l.from?.track ? ' (bin. ' + l.from.track + ')' : ''}${dd > 0 ? ` +${dd}′` : ''}${l.cancelled ? ' - CANCELLATO' : ''}`);
+    out.push(`   ${fmtT(l.to?.arrival || l.endTime)} arrivo a ${l.to?.name || ''}${l.to?.track ? ' (bin. ' + l.to.track + ')' : ''}`);
+  }
+  out.push('', legs.some(l => l.realTime) ? `Stato in tempo reale alle ${fmtT(new Date(nowMs).toISOString())}.` : 'Orari programmati (senza dati in tempo reale).');
+  out.push('— Intervia · https://andreaglightburn.github.io/intervia/');
+  return out.join('\n');
+}
+// File .ics (standard iCalendar): Google Calendar, Samsung, Outlook, Incastri
+function icsFor(it, ver, fromL, toL, nowMs = Date.now()){
+  const z = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const ie = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  const fold = line => { const parts = []; let s = line; while (s.length > 73){ parts.push(s.slice(0, 73)); s = ' ' + s.slice(73); } parts.push(s); return parts.join('\r\n'); };
+  const tl = (it.legs || []).filter(l => modeGroup(l.mode, ver) !== 'piedi');
+  const body = itinText(it, ver, fromL, toL, nowMs).split('\n').slice(1).join('\n');
+  const uid = z(Date.parse(it.startTime)) + '-' + (it.legs || []).map(l => l.tripId || l.mode).join('').replace(/[^A-Za-z0-9]/g, '').slice(0, 24) + '@intervia';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Intervia//Intervia//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    'UID:' + uid, 'DTSTAMP:' + z(nowMs), 'DTSTART:' + z(Date.parse(it.startTime)), 'DTEND:' + z(Date.parse(it.endTime)),
+    'SUMMARY:' + ie(`🚆 ${fromL} → ${toL}`), 'LOCATION:' + ie(tl[0]?.from?.name || fromL), 'DESCRIPTION:' + ie(body),
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + ie('Partenza tra 15 minuti: ' + fromL + ' → ' + toL), 'TRIGGER:-PT15M', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+}
+const placeName = p => String(p?.label || '').split(',')[0];
+async function shareItin(i, btn){
+  const it = shown[i]; if (!it) return;
+  const text = itinText(it, lastVer, placeName(sel.from), placeName(sel.to));
+  try{
+    if (navigator.share){ await navigator.share({title: 'Viaggio con Intervia', text}); return; }
+    await navigator.clipboard.writeText(text);
+    const lab = btn.innerHTML; btn.textContent = 'Copiato ✓'; setTimeout(() => { btn.innerHTML = lab; }, 2000);
+  }catch(e){ if (e.name !== 'AbortError'){ btn.textContent = 'Non riesco a condividere'; } }
+}
+function icsItin(i){
+  const it = shown[i]; if (!it) return;
+  const d = new Date(it.startTime).toLocaleString('sv-SE', {timeZone: TZ}).slice(0, 16).replace(/[- :]/g, '');
+  download(`viaggio_${d}.ics`, new Blob([icsFor(it, lastVer, placeName(sel.from), placeName(sel.to))], {type: 'text/calendar;charset=utf-8'}));
+}
+
 /* ---------- Ricerche recenti ---------- */
 function renderRecent(){
   const r = store('intervia.recent') || [];
@@ -1020,6 +1184,7 @@ function saveRecent(){
   store('intervia.recent', r.map(x => ({from: fix(x.from), to: fix(x.to)})));
 })();
 renderRecent();
+setTimeout(() => renderMyTrips(), 0);   // dopo il caricamento di tutto lo script (callPlan usa costanti dichiarate più sotto)
 
 /* ---------- Richieste: timeout reale (AbortController) ed errori distinti ---------- */
 const ERR_MSG = {
@@ -1260,11 +1425,16 @@ function paintResults(diag){
   if (sn) notes.push(`📍 Dall'indirizzo non risultavano collegamenti diretti: le soluzioni passano dalla fermata più vicina${sn.from ? ' (partenza: ' + esc(sn.from.stop.name) + ')' : ''}${sn.to ? ' (arrivo: ' + esc(sn.to.stop.name) + ')' : ''}. Il tratto a piedi è ${shown.some(i => i._incomplete) ? '<b>in parte non calcolabile: vedi gli avvisi nelle soluzioni</b>' : 'calcolato e incluso negli orari'}.`);
   if (lastStats.excluded) notes.push(`🚫 ${lastStats.excluded} soluzioni nascoste perché usano mezzi non selezionati o troppi cambi.`);
   const head = `<div class="msg" style="margin-bottom:8px">${shown.length} soluzioni · ${esc(sel.from?.label.split(',')[0] || '')} → ${esc(sel.to?.label.split(',')[0] || '')} · ${fmtD(shown[0].startTime)}${notes.map(n => `<br><small>${n}</small>`).join('')}</div>
+    <div style="margin:-2px 0 10px"><button type="button" class="pill" id="saveTrip" aria-expanded="false"><svg class="i"><use href="#ic-route"/></svg>Salva come tragitto ricorrente</button></div>
+    <div class="card" id="tripForm" hidden></div>
     <div class="chips" id="sorts" style="margin-bottom:10px" role="group" aria-label="Ordina le soluzioni">${Object.entries(SORTS).map(([k, [lab]]) => `<span class="chip ${k === sortMode ? 'on' : ''}" data-s="${k}" role="button" tabindex="0" aria-pressed="${k === sortMode}">${lab}</span>`).join('')}</div>`;
   out.innerHTML = head + shown.map((it,i) => card(it, i, ver)).join('') + pager();
+  $('#saveTrip').onclick = () => { tripForm(); $('#saveTrip').setAttribute('aria-expanded', !$('#tripForm').hidden); };
+  out.querySelectorAll('[data-share]').forEach(b => b.onclick = () => shareItin(+b.dataset.share, b));
+  out.querySelectorAll('[data-ics]').forEach(b => b.onclick = () => icsItin(+b.dataset.ics));
   out.querySelectorAll('#sorts .chip').forEach(c => { const go = () => { sortMode = c.dataset.s; paintResults(diag); }; c.onclick = go; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } }; });
   out.querySelectorAll('.it').forEach(c => c.addEventListener('click', e => {
-    if (e.target.closest('a') || e.target.closest('.rmap') || e.target.closest('details.stops')) return;
+    if (e.target.closest('a') || e.target.closest('button') || e.target.closest('.rmap') || e.target.closest('details.stops')) return;
     c.classList.toggle('open');
     if (c.classList.contains('open')){ const el = c.querySelector('.rmap'); drawRoute(el, shown[+el.dataset.i], ver); }
   }));
@@ -1311,7 +1481,7 @@ function card(it, i, ver){
       <span style="float:right;color:var(--mute)">Dettagli ▾</span>
     </div>
     ${warn.length ? `<div class="sub" style="margin-top:4px;font-size:13px;color:var(--warn)">${warn.join('<br>')}${margins.length ? '<br><span style="color:var(--mute);font-size:11px">Margine calcolato sugli orari: non garantisce la coincidenza.</span>' : ''}</div>` : ''}
-    <div class="det"><div class="rmap" data-i="${i}"></div>${legs.map(l => legHtml(l, ver)).join('')}</div>
+    <div class="det"><div class="itacts"><button type="button" class="pill" data-share="${i}"><svg class="i"><use href="#ic-share"/></svg>Condividi</button><button type="button" class="pill" data-ics="${i}"><svg class="i"><use href="#ic-cal"/></svg>Aggiungi al calendario</button></div><div class="rmap" data-i="${i}"></div>${legs.map(l => legHtml(l, ver)).join('')}</div>
   </div>`;
 }
 function fareText(it){
@@ -1549,6 +1719,7 @@ function showTab(t, fromClick){
   $('#pageTitle').textContent = TAB_TITLE[t] || 'Intervia';
   if (t === 'alerts' && !alertsLoaded) loadAlerts();
   if (t === 'train') recSummaryRefresh();
+  if (t === 'route' && myTrips().length) refreshTripStatus(false);
   window.scrollTo(0, 0);
 }
 $('#tabs').addEventListener('click', e => {

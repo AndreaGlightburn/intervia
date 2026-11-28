@@ -36,7 +36,8 @@ const names = ['RAIL', 'modeGroup', 'apiModes', 'TICKETS', 'ticketLinks', 'TZ', 
   'COORD_RE', 'kmBetween', 'shiftLeg', 'applySnap', 'filterIt', 'walkMeters', 'transferMargins', 'nTransit', 'SORTS',
   'parseLineQuery', 'decodePolyline', 'delayMin', 'ERR_MSG', 'NetError', 'fetchT', 'httpKind', 'OPTIONAL_PARAMS',
   'fmtT', 'titleCase', 'dmy', 'hm', 'SRC_TXT', 'recCsv', 'recStats', 'DELAY_BINS', 'delayHistogram', 'groupBy', 'tripsByDay', 'mergeVt', 'pt',
-  'easter', 'FESTIVI', 'dayType', 'WD_TXT', 'dayLabel', 'verCmp', 'addDays', 'COV_GAP', 'coverage'];
+  'easter', 'FESTIVI', 'dayType', 'WD_TXT', 'dayLabel', 'verCmp', 'addDays', 'COV_GAP', 'coverage',
+  'fmtD', 'fmtDur', 'ICON', 'NAME', 'TRIP_WD', 'daysText', 'plusDay', 'nextOccurrence', 'tripPick', 'itinText', 'icsFor'];
 const ctx = { console, URLSearchParams, Intl, Date, Math, AbortController, DOMException, setTimeout, clearTimeout, last: null, stArr: false };
 vm.createContext(ctx);
 for (const n of names) vm.runInContext(grab(n).replace(/^const /, 'var ').replace(/^class (\w+)/, 'var $1 = class $1'), ctx);
@@ -271,6 +272,49 @@ await test('copertura: regolare, con buchi, assente, non disponibile (server vec
   assert.equal(st['2026-11-20'], 'n.d.'); assert.equal(st['2026-11-21'], 'n.d.');
   assert.equal(st['2026-11-22'], 'regolare'); assert.equal(st['2026-11-23'], 'buchi'); assert.equal(st['2026-11-24'], 'assente'); assert.equal(st['2026-11-25'], 'regolare');
   assert.equal(c.find(x => x.day === '2026-11-23').gap, 3 * 3600);
+});
+
+console.log('Rilascio 2.9.0');
+await test('tragitti: giorni leggibili e prossima occorrenza (oggi, domani, dopo il weekend)', () => {
+  assert.equal(ctx.daysText([1, 2, 3, 4, 5]), 'lun–ven'); assert.equal(ctx.daysText([0, 6]), 'sab e dom'); assert.equal(ctx.daysText([3, 1]), 'lun mer');
+  const t = { days: [1, 2, 3, 4, 5], time: '08:05' };
+  const fri0700 = new Date('2026-11-27T06:00:00Z');                  // venerdì 07:00 in Italia
+  let o = ctx.nextOccurrence(t, fri0700); assert.equal(o.day, '2026-11-27'); assert.equal(o.today, true); assert.equal(o.iso, '2026-11-27T07:05:00.000Z');
+  o = ctx.nextOccurrence(t, new Date('2026-11-27T07:10:00Z'));      // venerdì 08:10: ancora entro 10 minuti
+  assert.equal(o.day, '2026-11-27');
+  o = ctx.nextOccurrence(t, new Date('2026-11-27T08:00:00Z'));      // venerdì 09:00: passa a lunedì
+  assert.equal(o.day, '2026-11-30'); assert.equal(o.today, false);
+  assert.equal(ctx.nextOccurrence({ days: [], time: '08:00' }, fri0700), null);
+});
+const IT = (start, end, legs, extra = {}) => ({ startTime: start, endTime: end, duration: (Date.parse(end) - Date.parse(start)) / 1000, legs, ...extra });
+const L = (mode, from, to, a, b, o = {}) => ({ mode, from: { name: from, departure: a, scheduledDeparture: a, ...(o.from || {}) }, to: { name: to, arrival: b, scheduledArrival: b, ...(o.to || {}) }, startTime: a, endTime: b, duration: (Date.parse(b) - Date.parse(a)) / 1000, ...o.leg });
+await test('tragitti: la soluzione di stato rispetta mezzi, cambi, partenza/arrivo', () => {
+  const tr = L('REGIONAL_RAIL', 'Abbiategrasso', 'Milano', '2026-11-27T07:10:00Z', '2026-11-27T07:40:00Z');
+  const bus = L('BUS', 'Abbiategrasso', 'Milano', '2026-11-27T07:08:00Z', '2026-11-27T08:00:00Z');
+  const its = [IT('2026-11-27T07:08:00Z', '2026-11-27T08:00:00Z', [bus]), IT('2026-11-27T07:10:00Z', '2026-11-27T07:40:00Z', [tr]), IT('2026-11-27T06:40:00Z', '2026-11-27T07:10:00Z', [tr])];
+  const trip = { groups: ['treno'], maxT: '', arriveBy: false };
+  assert.equal(ctx.tripPick(its, trip, '2026-11-27T07:05:00Z', 'v5').startTime, '2026-11-27T07:10:00Z', 'il bus è escluso, il treno delle 6:40 è già partito');
+  assert.equal(ctx.tripPick(its, { ...trip, arriveBy: true }, '2026-11-27T07:30:00Z', 'v5').endTime, '2026-11-27T07:10:00Z', 'arrivo entro: l\'ultima che arriva in tempo');
+  assert.equal(ctx.tripPick(its, { ...trip, groups: ['metro'] }, '2026-11-27T07:05:00Z', 'v5'), null);
+});
+await test('condividi: testo con orari, binari, cambi, ritardo e stato', () => {
+  const a = L('REGIONAL_RAIL', 'Abbiategrasso', 'Milano Rogoredo', '2026-11-27T07:13:00Z', '2026-11-27T07:40:00Z',
+    { from: { track: '1', scheduledDeparture: '2026-11-27T07:10:00Z' }, leg: { realTime: true, displayName: 'R31 10062', headsign: 'Milano Rogoredo' } });
+  const w = { mode: 'WALK', to: { name: 'Rogoredo FS M3' }, duration: 240, startTime: '2026-11-27T07:40:00Z', endTime: '2026-11-27T07:44:00Z' };
+  const b = L('SUBWAY', 'Rogoredo FS M3', 'Duomo', '2026-11-27T07:47:00Z', '2026-11-27T08:00:00Z', { leg: { routeShortName: 'M3' } });
+  const it = IT('2026-11-27T07:13:00Z', '2026-11-27T08:00:00Z', [a, w, b]);
+  const txt = ctx.itinText(it, 'v5', 'Abbiategrasso', 'Duomo', Date.parse('2026-11-27T07:00:00Z'));
+  assert.match(txt, /^🚆 Abbiategrasso → Duomo\n/);
+  assert.match(txt, /08:13 → 09:00 \(47 min, 1 cambio\)/);
+  assert.match(txt, /08:13 🚆 R31 10062 per Milano Rogoredo da Abbiategrasso \(bin\. 1\) \+3′/);
+  assert.match(txt, /🚶 4 min a piedi fino a Rogoredo FS M3/);
+  assert.match(txt, /Stato in tempo reale alle 08:00/);
+  const ics = ctx.icsFor(it, 'v5', 'Abbiategrasso', 'Duomo', Date.parse('2026-11-27T07:00:00Z'));
+  assert.match(ics, /^BEGIN:VCALENDAR\r\nVERSION:2\.0\r\n/); assert.match(ics, /END:VCALENDAR\r\n$/);
+  assert.match(ics, /\r\nDTSTART:20261127T071300Z\r\n/); assert.match(ics, /\r\nDTEND:20261127T080000Z\r\n/);
+  assert.match(ics, /\r\nTRIGGER:-PT15M\r\n/); assert.match(ics, /\r\nLOCATION:Abbiategrasso\r\n/);
+  assert.ok(ics.split('\r\n').every(l => l.length <= 75), 'righe piegate a 75 caratteri');
+  assert.ok(!/\n(?!\s|[A-Z])/.test(ics.replace(/\r\n/g, '')), 'nessun a capo grezzo dentro i campi');
 });
 
 console.log(`\n${passed} passati, ${failed} falliti`);

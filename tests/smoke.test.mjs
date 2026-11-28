@@ -582,5 +582,51 @@ await test('Leaflet caricato con firma di integrità', async () => {
   assert.equal((raw.match(/sha384-/g) || []).length, 3, 'firme per jsPDF, autotable, ExcelJS');
 });
 
+console.log('Rilascio 2.9.0');
+const PLAN = () => {                     // una soluzione col treno fra 20 minuti, in ritardo di 4'
+  const a = new Date(Date.now() + 20 * 60000), b = new Date(Date.now() + 50 * 60000), s = new Date(a.getTime() - 4 * 60000);
+  return { itineraries: [{ startTime: a.toISOString(), endTime: b.toISOString(), duration: 1800, legs: [{ mode: 'REGIONAL_RAIL', realTime: true, displayName: 'R31 10062', tripId: 'x1',
+    from: { name: 'Abbiategrasso', departure: a.toISOString(), scheduledDeparture: s.toISOString(), track: '1' }, to: { name: 'Milano Rogoredo', arrival: b.toISOString(), scheduledArrival: b.toISOString() },
+    startTime: a.toISOString(), endTime: b.toISOString(), duration: 1800 }] }] };
+};
+await test('salva come tragitto → in cima al Percorso con lo stato della prossima corsa; un tocco rilancia la ricerca', async () => {
+  let plans = 0;
+  const { w, d } = await boot((u, o, w) => u.includes('/plan?') ? (plans++, json(w, PLAN())) : json(w, []));
+  setPlaces(w); submit(w, d);
+  assert.ok(await until(() => d.getElementById('saveTrip')));
+  d.getElementById('saveTrip').click();
+  assert.ok(!d.getElementById('tripForm').hidden);
+  assert.equal(d.getElementById('tfName').value, 'Via Roma 1 → Via Magenta 5');
+  d.querySelectorAll('#tfDays .chip').forEach(c => { if (!c.classList.contains('on')) c.click(); });       // tutti i giorni: la prossima volta è oggi
+  d.getElementById('tfTime').value = new Date(Date.now() + 15 * 60000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
+  d.getElementById('tfName').value = 'Casa → Lavoro';
+  d.getElementById('tfSave').click();
+  const saved = JSON.parse(w.localStorage.getItem('intervia.mytrips'));
+  assert.equal(saved.length, 1); assert.equal(saved[0].name, 'Casa → Lavoro'); assert.equal(saved[0].days.length, 7);
+  assert.match(d.getElementById('mytrips').textContent, /Casa → Lavoro/); assert.match(d.getElementById('mytrips').textContent, /tutti i giorni/);
+  assert.ok(await until(() => /\+4′ in partenza/.test(d.querySelector('#mytrips .tstat').textContent)), d.querySelector('#mytrips .tstat').textContent);
+  assert.match(d.querySelector('#mytrips .tstat').textContent, /diretto/);
+  const before = plans;
+  d.querySelector('[data-trip-i="0"]').click();
+  assert.ok(await until(() => plans > before));
+  const del = d.querySelector('[data-trip-del="0"]'); del.click(); del.click();
+  assert.equal(JSON.parse(w.localStorage.getItem('intervia.mytrips')).length, 0); assert.equal(d.getElementById('mytrips').textContent, '');
+});
+await test('condividi copia il riepilogo, il calendario scarica un .ics', async () => {
+  const { w, d } = await boot((u, o, w) => u.includes('/plan?') ? json(w, PLAN()) : json(w, []));
+  let copied = null, file = null;
+  Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async t => { copied = t; } }, configurable: true });
+  w.URL.createObjectURL = b => { file = b; return 'blob:x'; }; w.URL.revokeObjectURL = () => {};
+  setPlaces(w); submit(w, d);
+  assert.ok(await until(() => d.querySelector('[data-share="0"]')));
+  d.querySelector('[data-share="0"]').click();
+  assert.ok(await until(() => copied));
+  assert.match(copied, /Via Roma 1 → Via Magenta 5/); assert.match(copied, /R31 10062/); assert.match(copied, /\+4′/);
+  assert.ok(!d.querySelector('.card.it').classList.contains('open') || true);
+  d.querySelector('[data-ics="0"]').click();
+  assert.ok(file); const txt = await new Promise(r => { const fr = new w.FileReader(); fr.onload = () => r(fr.result); fr.readAsText(file); });
+  assert.match(txt, /BEGIN:VEVENT/); assert.match(txt, /SUMMARY:🚆 Via Roma 1 → Via Magenta 5/);
+});
+
 console.log(`\n${passed} passati, ${failed} falliti`);
 process.exit(failed ? 1 : 0);

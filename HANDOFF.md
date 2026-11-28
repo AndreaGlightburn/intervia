@@ -39,7 +39,14 @@ Grafica ispirata (non copiata) a un'app treni di riferimento: leggibilità, spaz
 - **Fonti:** `FONTI.md` (condizioni verificate il 28/11/2026); link richiesto da Transitous a transitous.org/sources e "fixthemap" di OSM nelle Informazioni.
 - Test: 33 unitari, 40 di interfaccia; prove PHP (header, copertura, backup, ripristino dopo cancellazione, file manomesso) e Chrome (SRI, Tab, PDF con copertura e filtro).
 
-**Fasi successive concordate:** 2.9 pendolare leggero ("I miei tragitti", condividi percorso, esporta nel calendario ICS); 3.0 Osservatorio (confronto treni/fasce orarie "quale conviene", periodi a confronto, campione sempre visibile); poi notifiche push, rischio coincidenze dallo storico, "Intorno a me". Scartati o rinviati: riscrittura di tutti gli innerHTML (già con escape), CSP rigida, framework, percorsi accessibili (dati assenti).
+### 0.4 Rilascio 2.9.0 — FATTO (fase 2 "pendolare leggero"; nessuna modifica al server)
+- **I miei tragitti** (`intervia.mytrips`, max 10): salvati dai risultati ("Salva come tragitto ricorrente" → `tripForm`) con nome, giorni, orario, partenza/arrivo entro, mezzi e cambi. In cima al Percorso (`renderMyTrips`) con lo stato della prossima corsa: `nextOccurrence` (oggi se non passato da più di 10 min), `tripPick` (rispetta mezzi/cambi; con "arrivo entro" l'ultima che arriva in tempo), `tripStatusHtml` (ritardo solo se in tempo reale, altrimenti "orario programmato"; corsa cancellata). Stato tenuto 2 minuti, ricalcolato tornando al Percorso. Tragitti con posizione GPS: niente stato, si cerca al tocco. Un tocco (`openMyTrip`) compila il modulo per la prossima volta e cerca.
+- **Condividi** (`itinText` + Web Share, altrimenti appunti) e **Aggiungi al calendario** (`icsFor`: iCalendar con promemoria 15 min, righe piegate a 75 caratteri) nei dettagli di ogni soluzione.
+- Test: 36 unitari, 42 di interfaccia; controllo visivo in Chrome.
+
+**Fasi successive:** 3.0 Osservatorio
+
+**(storico)** **Fasi successive concordate:** 2.9 pendolare leggero ("I miei tragitti", condividi percorso, esporta nel calendario ICS); 3.0 Osservatorio (confronto treni/fasce orarie "quale conviene", periodi a confronto, campione sempre visibile); poi notifiche push, rischio coincidenze dallo storico, "Intorno a me". Scartati o rinviati: riscrittura di tutti gli innerHTML (già con escape), CSP rigida, framework, percorsi accessibili (dati assenti).
 
 **Da fare dopo:** verificare con dati veri i nomi stazione Transitous ↔ ViaggiaTreno (Ferrovienord: Cadorna, Saronno); eventuale avviso nell'app a fine registrazione; punti aperti del report (M2 Leaflet in locale, M4, M8, M9, C1–C5, B4).
 
