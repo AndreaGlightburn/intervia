@@ -37,7 +37,7 @@ const names = ['RAIL', 'modeGroup', 'apiModes', 'TICKETS', 'ticketLinks', 'TZ', 
   'parseLineQuery', 'decodePolyline', 'delayMin', 'ERR_MSG', 'NetError', 'fetchT', 'httpKind', 'OPTIONAL_PARAMS',
   'fmtT', 'titleCase', 'dmy', 'hm', 'SRC_TXT', 'recCsv', 'recStats', 'DELAY_BINS', 'delayHistogram', 'groupBy', 'tripsByDay', 'mergeVt', 'pt',
   'easter', 'FESTIVI', 'dayType', 'WD_TXT', 'dayLabel', 'verCmp', 'addDays', 'COV_GAP', 'coverage',
-  'fmtD', 'fmtDur', 'ICON', 'NAME', 'TRIP_WD', 'daysText', 'plusDay', 'nextOccurrence', 'tripPick', 'itinText', 'icsFor'];
+  'fmtD', 'fmtDur', 'ICON', 'NAME', 'TRIP_WD', 'daysText', 'plusDay', 'nextOccurrence', 'tripPick', 'itinText', 'icsFor', 'niceStop', 'niceLine', 'xferInfo'];
 const ctx = { console, URLSearchParams, Intl, Date, Math, AbortController, DOMException, setTimeout, clearTimeout, last: null, stArr: false };
 vm.createContext(ctx);
 for (const n of names) vm.runInContext(grab(n).replace(/^const /, 'var ').replace(/^class (\w+)/, 'var $1 = class $1'), ctx);
@@ -305,9 +305,10 @@ await test('condividi: testo con orari, binari, cambi, ritardo e stato', () => {
   const it = IT('2026-11-27T07:13:00Z', '2026-11-27T08:00:00Z', [a, w, b]);
   const txt = ctx.itinText(it, 'v5', 'Abbiategrasso', 'Duomo', Date.parse('2026-11-27T07:00:00Z'));
   assert.match(txt, /^🚆 Abbiategrasso → Duomo\n/);
-  assert.match(txt, /08:13 → 09:00 \(47 min, 1 cambio\)/);
-  assert.match(txt, /08:13 🚆 R31 10062 per Milano Rogoredo da Abbiategrasso \(bin\. 1\) \+3′/);
-  assert.match(txt, /🚶 4 min a piedi fino a Rogoredo FS M3/);
+  assert.match(txt, /08:13 → 09:00 · 47 min · 1 cambio/);
+  assert.match(txt, /\n\n1\) 🚆 R31 10062 → Milano Rogoredo\n   08:13  parte da Abbiategrasso \(bin\. 1\)  \+3′\n   08:40  arriva a Milano Rogoredo\n/);
+  assert.match(txt, /\n\n🔁 Cambio a Milano Rogoredo → Rogoredo FS M3\n   4 min a piedi · 3 min di margine\n/);
+  assert.match(txt, /\n\n2\) 🚇 M3\n   08:47  parte da Rogoredo FS M3\n/);
   assert.match(txt, /Stato in tempo reale alle 08:00/);
   const ics = ctx.icsFor(it, 'v5', 'Abbiategrasso', 'Duomo', Date.parse('2026-11-27T07:00:00Z'));
   assert.match(ics, /^BEGIN:VCALENDAR\r\nVERSION:2\.0\r\n/); assert.match(ics, /END:VCALENDAR\r\n$/);
@@ -315,6 +316,21 @@ await test('condividi: testo con orari, binari, cambi, ritardo e stato', () => {
   assert.match(ics, /\r\nTRIGGER:-PT15M\r\n/); assert.match(ics, /\r\nLOCATION:Abbiategrasso\r\n/);
   assert.ok(ics.split('\r\n').every(l => l.length <= 75), 'righe piegate a 75 caratteri');
   assert.ok(!/\n(?!\s|[A-Z])/.test(ics.replace(/\r\n/g, '')), 'nessun a capo grezzo dentro i campi');
+});
+
+await test('nomi puliti: maiuscole/minuscole delle fonti, sigle, metro "2" → "M2"', () => {
+  assert.equal(ctx.niceStop('CENTRALE FS'), 'Centrale FS'); assert.equal(ctx.niceStop('ROMOLO'), 'Romolo'); assert.equal(ctx.niceStop('gessate'), 'Gessate');
+  assert.equal(ctx.niceStop('Milano Porta Garibaldi'), 'Milano Porta Garibaldi', 'nomi già scritti bene restano uguali');
+  assert.equal(ctx.niceStop("SANT'AMBROGIO M2"), "Sant'Ambrogio M2");
+  assert.equal(ctx.niceLine({ routeShortName: '2' }, 'metro'), 'M2'); assert.equal(ctx.niceLine({ routeShortName: '2' }, 'tram'), '2');
+  assert.equal(ctx.niceLine({ displayName: 'R31 10062' }, 'treno'), 'R31 10062');
+});
+await test('cambio: margine al netto del tratto a piedi, coincidenza a rischio se negativo', () => {
+  const p = { to: { name: 'MILANO ROMOLO', arrival: '2026-11-30T07:18:00Z' } }, w = [{ duration: 120 }];
+  let x = ctx.xferInfo(p, { from: { name: 'ROMOLO', departure: '2026-11-30T07:21:00Z' } }, w);
+  assert.equal(x.at, 'Milano Romolo'); assert.equal(x.to, 'Romolo'); assert.equal(x.walkMin, 2); assert.equal(x.margin, 1);
+  x = ctx.xferInfo(p, { from: { name: 'ROMOLO', departure: '2026-11-30T07:19:00Z' } }, w);
+  assert.ok(x.margin < 0);
 });
 
 console.log(`\n${passed} passati, ${failed} falliti`);

@@ -44,6 +44,8 @@ Grafica ispirata (non copiata) a un'app treni di riferimento: leggibilità, spaz
 - **Condividi** (`itinText` + Web Share, altrimenti appunti) e **Aggiungi al calendario** (`icsFor`: iCalendar con promemoria 15 min, righe piegate a 75 caratteri) nei dettagli di ogni soluzione.
 - Test: 36 unitari, 42 di interfaccia; controllo visivo in Chrome.
 
+- **2.9.1 grafica delle tratte:** `legsHtml` → un riquadro per ogni mezzo (`.leg.tr`, barra del colore linea `lineColor` o `MODE_COLOR`, partenza/arrivo separati, durata e fermate in mezzo), tratti a piedi come collegamenti (`.leg.wk`), cambi in un riquadro (`xferInfo`/`xferHtml`: margine al netto della camminata; giallo < 3 min, rosso se negativo). Nomi puliti `niceStop` (maiuscole/minuscole delle fonti, sigle FS/ATM…), `niceLine` (metro "2" → "M2"). Testo condiviso a blocchi numerati con i cambi a parte.
+
 **Fasi successive:** 3.0 Osservatorio
 
 **(storico)** **Fasi successive concordate:** 2.9 pendolare leggero ("I miei tragitti", condividi percorso, esporta nel calendario ICS); 3.0 Osservatorio (confronto treni/fasce orarie "quale conviene", periodi a confronto, campione sempre visibile); poi notifiche push, rischio coincidenze dallo storico, "Intorno a me". Scartati o rinviati: riscrittura di tutti gli innerHTML (già con escape), CSP rigida, framework, percorsi accessibili (dati assenti).

@@ -133,6 +133,30 @@ input:focus-visible,select:focus-visible,button:focus-visible,.chip:focus-visibl
 .it.open .det{display:block}
 .leg{display:grid;grid-template-columns:58px 1fr;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)}
 .leg:last-child{border:0}
+/* Tratte con mezzo: un riquadro ciascuna, barra del colore della linea, partenza e arrivo separati */
+.leg.tr{display:block;border:1px solid var(--line);border-left:6px solid var(--lc,var(--pri));border-radius:14px;padding:12px 12px 10px;margin:10px 0;background:var(--card)}
+.leg.tr:last-child{border:1px solid var(--line);border-left:6px solid var(--lc,var(--pri))}
+.leg.tr .lh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:10px;font-size:15px}
+.leg.tr .lh .ln{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:16px;padding:4px 10px;border-radius:999px;background:var(--lc,var(--pri));color:#fff}
+.leg.tr .lh .dir{color:var(--ink);font-weight:600}
+.leg.tr .stp{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:baseline}
+.leg.tr .stp .t{font-weight:800;font-size:17px}
+.leg.tr .stp .t small{display:block;font-weight:500;font-size:13px;color:var(--mute)}
+.leg.tr .stp b{font-size:16px}
+.leg.tr .mid{margin:6px 0 6px 22px;padding:4px 0 4px 44px;border-left:3px solid var(--lc,var(--pri));color:var(--mute);font-size:14px}
+.leg.tr .mid details.stops{margin-top:4px}
+.leg.tr .tix,.leg.tr .live{margin-left:0;margin-top:10px}
+/* Tratti a piedi: collegamento leggero fra i riquadri */
+.leg.wk{display:flex;gap:10px;align-items:center;margin:0 0 0 28px;padding:6px 0 6px 16px;border:0;border-left:3px dotted var(--line2);color:var(--mute);font-size:14px}
+.leg.wk.miss{color:var(--warn)}
+/* Cambio fra due mezzi */
+.xfer{display:flex;gap:10px;align-items:flex-start;margin:4px 0;padding:10px 12px;border-radius:12px;background:var(--chip);font-size:15px}
+.xfer .xi{flex:0 0 auto;font-size:18px;line-height:1.2}
+.xfer small{display:block;color:var(--mute);font-size:14px}
+.xfer.tight{background:#FEF3C7;color:#7C2D12}
+.xfer.risk{background:#FEE2E2;color:#991B1B}
+:root[data-theme=dark] .xfer.tight{background:#3B2A0A;color:#FCD34D}:root[data-theme=dark] .xfer.risk{background:#3B1212;color:#FCA5A5}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .xfer.tight{background:#3B2A0A;color:#FCD34D}:root:not([data-theme=light]) .xfer.risk{background:#3B1212;color:#FCA5A5}}
 .leg .t{font-weight:700;font-size:16px}
 .leg .t small{display:block;font-weight:500;color:var(--mute)}
 .leg .what{font-size:15px}
@@ -566,7 +590,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
 
 <script>
 'use strict';
-const APP_VERSION = '2.9.0', APP_DATE = '2026-11-27', APP_AUTHOR = 'Pony10';
+const APP_VERSION = '2.9.1', APP_DATE = '2026-11-27', APP_AUTHOR = 'Pony10';
 const API = 'https://api.transitous.org';
 const PLAN_VERSIONS = ['v5', 'v4', 'v3'];
 let planVer = null;           // versione funzionante, scoperta al primo uso
@@ -587,6 +611,21 @@ function modeGroup(m, ver){
 }
 const ICON = {treno:'🚆',metro:'🚇',tram:'🚊',bus:'🚌',pullman:'🚍',traghetto:'⛴️',piedi:'🚶',altro:'🚡'};
 const NAME = {treno:'Treno',metro:'Metro',tram:'Tram',bus:'Bus',pullman:'Pullman',traghetto:'Traghetto',piedi:'A piedi',altro:'Mezzo'};
+// Colore di riserva per tipo di mezzo (se la linea non ha il suo colore)
+const MODE_COLOR = {treno:'#2563EB',metro:'#7C3AED',tram:'#EA580C',bus:'#0891B2',pullman:'#0D9488',traghetto:'#0369A1',altro:'#6B7280'};
+// Nomi di fermata scritti tutti maiuscoli o tutti minuscoli dalle fonti → "Centrale FS", "Gessate"
+function niceStop(n){
+  n = String(n || '').trim();
+  if (!n || !(n === n.toUpperCase() || n === n.toLowerCase()) || !/\p{L}{3}/u.test(n)) return n;
+  return n.toLowerCase().replace(/(^|[\s\u0027\x28\-.\/])(\p{L})/gu, (m, a, c) => a + c.toUpperCase())
+    .replace(/\b(Fs|Fn|Fnm|Rfi|Atm|Mm|Ss|Sp)\b/g, x => x.toUpperCase()).replace(/\bM(\d)\b/g, 'M$1');
+}
+// "2" della metropolitana → "M2"; altrimenti il nome della linea com'è
+function niceLine(l, g){
+  const n = l.displayName || l.routeShortName || NAME[g];
+  return g === 'metro' && /^\d{1,2}$/.test(n) ? 'M' + n : n;
+}
+const lineColor = (l, g) => l.routeColor && /^[0-9a-f]{6}$/i.test(l.routeColor) ? '#' + l.routeColor : MODE_COLOR[g] || '#6B7280';
 function apiModes(groups, ver){
   const m = [];
   if (groups.includes('treno')) m.push('RAIL', ver === 'v5' ? 'SUBURBAN' : 'METRO');
@@ -1110,18 +1149,28 @@ function tripForm(){
 }
 
 /* ---------- Condividi una soluzione e aggiungila al calendario ---------- */
-// Testo leggibile in chat o mail: orari, mezzi, binari, cambi, stato in tempo reale
+// Testo leggibile in chat o mail: un blocco per ogni mezzo, i cambi a parte, una riga vuota fra un passo e l'altro
 function itinText(it, ver, fromL, toL, nowMs = Date.now()){
   const legs = it.legs || [], tl = legs.filter(l => modeGroup(l.mode, ver) !== 'piedi'), ch = Math.max(0, tl.length - 1);
-  const out = [`🚆 ${fromL} → ${toL}`, `${fmtD(it.startTime)} · ${fmtT(it.startTime)} → ${fmtT(it.endTime)} (${fmtDur(it.duration)}, ${ch ? ch + (ch === 1 ? ' cambio' : ' cambi') : 'diretto'})`, ''];
+  const out = [`🚆 ${fromL} → ${toL}`, `${fmtD(it.startTime)} · ${fmtT(it.startTime)} → ${fmtT(it.endTime)} · ${fmtDur(it.duration)} · ${ch ? ch + (ch === 1 ? ' cambio' : ' cambi') : 'diretto'}`];
+  const walkLine = w => w._missing ? `🚶 Tratto a piedi non calcolato fino a ${niceStop(w.to?.name)}` : `🚶 ${Math.max(1, Math.round((w.duration || 0) / 60))} min a piedi fino a ${niceStop(w.to?.name)}`;
+  let prev = null, walks = [], n = 0;
   for (const l of legs){
     const g = modeGroup(l.mode, ver);
-    if (g === 'piedi'){ out.push(l._missing ? `🚶 tratto a piedi non calcolato fino a ${l.to?.name || ''}` : `🚶 ${Math.max(1, Math.round((l.duration || 0) / 60))} min a piedi fino a ${l.to?.name || ''}`); continue; }
-    const name = l.displayName || l.routeShortName || NAME[g], dd = l.realTime ? delayMin(l.from?.departure, l.from?.scheduledDeparture) : 0;
-    out.push(`${fmtT(l.from?.departure || l.startTime)} ${ICON[g] || ''} ${name}${l.headsign ? ' per ' + l.headsign : ''} da ${l.from?.name || ''}${l.from?.track ? ' (bin. ' + l.from.track + ')' : ''}${dd > 0 ? ` +${dd}′` : ''}${l.cancelled ? ' - CANCELLATO' : ''}`);
-    out.push(`   ${fmtT(l.to?.arrival || l.endTime)} arrivo a ${l.to?.name || ''}${l.to?.track ? ' (bin. ' + l.to.track + ')' : ''}`);
+    if (g === 'piedi'){ walks.push(l); continue; }
+    if (prev){
+      const x = xferInfo(prev, l, walks);
+      out.push('', `🔁 Cambio a ${x.at}${x.to && x.to !== x.at ? ' → ' + x.to : ''}`,
+        `   ${x.missing ? 'tratto a piedi non calcolato' : x.walkMin ? x.walkMin + ' min a piedi' : 'stessa fermata'} · ${x.margin < 0 ? 'COINCIDENZA A RISCHIO' : x.margin + ' min di margine'}`);
+    } else walks.forEach(w => out.push('', walkLine(w)));
+    walks = []; prev = l;
+    const dd = l.realTime ? delayMin(l.from?.departure, l.from?.scheduledDeparture) : 0, da = l.realTime ? delayMin(l.to?.arrival, l.to?.scheduledArrival) : 0;
+    out.push('', `${++n}) ${ICON[g] || ''} ${niceLine(l, g)}${l.headsign ? ' → ' + niceStop(l.headsign) : ''}${l.cancelled ? '  ❌ CANCELLATO' : ''}`,
+      `   ${fmtT(l.from?.departure || l.startTime)}  parte da ${niceStop(l.from?.name)}${l.from?.track ? ' (bin. ' + l.from.track + ')' : ''}${dd > 0 ? `  +${dd}′` : ''}`,
+      `   ${fmtT(l.to?.arrival || l.endTime)}  arriva a ${niceStop(l.to?.name)}${l.to?.track ? ' (bin. ' + l.to.track + ')' : ''}${da > 0 ? `  +${da}′` : ''}`);
   }
-  out.push('', legs.some(l => l.realTime) ? `Stato in tempo reale alle ${fmtT(new Date(nowMs).toISOString())}.` : 'Orari programmati (senza dati in tempo reale).');
+  walks.forEach(w => out.push('', walkLine(w)));
+  out.push('', legs.some(l => l.realTime) ? `ℹ️ Stato in tempo reale alle ${fmtT(new Date(nowMs).toISOString())}.` : 'ℹ️ Orari programmati (senza dati in tempo reale).');
   out.push('— Intervia · https://andreaglightburn.github.io/intervia/');
   return out.join('\n');
 }
@@ -1139,7 +1188,7 @@ function icsFor(it, ver, fromL, toL, nowMs = Date.now()){
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + ie('Partenza tra 15 minuti: ' + fromL + ' → ' + toL), 'TRIGGER:-PT15M', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
 }
-const placeName = p => String(p?.label || '').split(',')[0];
+const placeName = p => niceStop(String(p?.label || '').replace(/^📍\s*/u, '').split(',')[0]);
 async function shareItin(i, btn){
   const it = shown[i]; if (!it) return;
   const text = itinText(it, lastVer, placeName(sel.from), placeName(sel.to));
@@ -1481,7 +1530,7 @@ function card(it, i, ver){
       <span style="float:right;color:var(--mute)">Dettagli ▾</span>
     </div>
     ${warn.length ? `<div class="sub" style="margin-top:4px;font-size:13px;color:var(--warn)">${warn.join('<br>')}${margins.length ? '<br><span style="color:var(--mute);font-size:11px">Margine calcolato sugli orari: non garantisce la coincidenza.</span>' : ''}</div>` : ''}
-    <div class="det"><div class="itacts"><button type="button" class="pill" data-share="${i}"><svg class="i"><use href="#ic-share"/></svg>Condividi</button><button type="button" class="pill" data-ics="${i}"><svg class="i"><use href="#ic-cal"/></svg>Aggiungi al calendario</button></div><div class="rmap" data-i="${i}"></div>${legs.map(l => legHtml(l, ver)).join('')}</div>
+    <div class="det"><div class="itacts"><button type="button" class="pill" data-share="${i}"><svg class="i"><use href="#ic-share"/></svg>Condividi</button><button type="button" class="pill" data-ics="${i}"><svg class="i"><use href="#ic-cal"/></svg>Aggiungi al calendario</button></div><div class="rmap" data-i="${i}"></div>${legsHtml(legs, ver)}</div>
   </div>`;
 }
 function fareText(it){
@@ -1499,10 +1548,10 @@ function fareText(it){
 function legHtml(l, ver){
   const g = modeGroup(l.mode, ver);
   if (g === 'piedi'){
-    if (l._missing) return `<div class="leg walk"><div class="t">–</div><div class="what" style="color:var(--warn)">⚠️ <b>Tratto a piedi non calcolabile</b> da ${esc(l.from?.name)} a ${esc(l.to?.name)}: non è incluso negli orari né nella durata.</div></div>`;
+    if (l._missing) return `<div class="leg wk miss">⚠️ <span><b>Tratto a piedi non calcolabile</b> da ${esc(niceStop(l.from?.name))} a ${esc(niceStop(l.to?.name))}: non è incluso negli orari né nella durata.</span></div>`;
     const m = Math.max(1, Math.round((l.duration || 0)/60));
-    const dist = l.distance != null ? ` · ${l.distance >= 1000 ? (l.distance/1000).toFixed(1) + ' km' : Math.round(l.distance) + ' m'}` : ' · distanza non disponibile';
-    return `<div class="leg walk"><div class="t">${fmtT(l.startTime)}</div><div class="what">🚶 A piedi ${m} min${dist} fino a ${esc(l.to?.name)}${l._extra ? '<div class="sub" style="font-size:12px">Tratto aggiunto: dall\'indirizzo alla fermata più vicina, calcolato sulle strade.</div>' : ''}</div></div>`;
+    const dist = l.distance != null ? ` · ${l.distance >= 1000 ? (l.distance/1000).toFixed(1) + ' km' : Math.round(l.distance) + ' m'}` : '';
+    return `<div class="leg wk">🚶 <span>${fmtT(l.startTime)} · a piedi ${m} min${dist} fino a <b>${esc(niceStop(l.to?.name))}</b>${l._extra ? '<br><small>dall\'indirizzo alla fermata più vicina, calcolato sulle strade</small>' : ''}</span></div>`;
   }
   const dd = delayMin(l.from?.departure, l.from?.scheduledDeparture);
   const da = delayMin(l.to?.arrival, l.to?.scheduledArrival);
@@ -1511,22 +1560,41 @@ function legHtml(l, ver){
   const stops = (l.intermediateStops || []).length;
   const live = liveLinks(l, g).map(x => x.trip ? `<a href="#" data-trip="${esc(x.trip)}" data-tripname="${esc(x.name)}">🚆 ${esc(x.label)}</a>` : `<a href="${esc(x.url)}" target="_blank" rel="noopener">📡 ${esc(x.label)}</a>`).join('');
   const legKey = 'L' + (++legSeq); legStore[legKey] = l;
-  const name = l.displayName || l.routeShortName || NAME[g];
   const tix = ticketLinks(l).map(t => `<a class="${t.main ? 'main' : ''}" href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.label)}</a>`).join('');
-  return `<div class="leg">
-    <div class="t">${fmtT(l.from?.departure || l.startTime)}${sched(l.from?.departure, l.from?.scheduledDeparture)}</div>
-    <div class="what">
-      <b>${ICON[g]} ${esc(name)}</b>${l.headsign ? ` → ${esc(l.headsign)}` : ''}
-      ${l.realTime ? (dd > 0 ? ` <span class="late">+${dd}′</span>` : ' <span class="ontime">● tempo reale</span>') : ''}
-      ${l.cancelled ? ' <span class="canc">CANCELLATO</span>' : ''}
-      <div class="sub">Da <b>${esc(l.from?.name)}</b>${track(l.from)}</div>
-      <div class="sub">A <b>${esc(l.to?.name)}</b> alle ${fmtT(l.to?.arrival || l.endTime)}${da > 0 && l.realTime ? ` <span class="late">+${da}′</span>` : ''}${track(l.to)}</div>
-      <div class="sub">${fmtDur(l.duration || 0)}${l.agencyName ? ' · ' + esc(l.agencyName) : ''}</div>
-      <details class="stops" data-leg="${legKey}"><summary>${stops ? `${stops} fermate intermedie` : (l.intermediateStops ? 'Nessuna fermata intermedia · vedi tutta la corsa' : 'Mostra le fermate')}</summary><div class="stbox"></div></details>
-      ${tix ? `<div class="tix">${tix}</div>` : ''}
-      ${live ? `<div class="live">${live}</div>` : ''}
-    </div>
+  return `<div class="leg tr" style="--lc:${esc(lineColor(l, g))}">
+    <div class="lh"><span class="ln">${ICON[g]} ${esc(niceLine(l, g))}</span>${l.headsign ? `<span class="dir">→ ${esc(niceStop(l.headsign))}</span>` : ''}
+      ${l.realTime ? (dd > 0 ? `<span class="late">+${dd}′</span>` : '<span class="ontime">● tempo reale</span>') : ''}${l.cancelled ? ' <span class="canc">CANCELLATO</span>' : ''}</div>
+    <div class="stp"><span class="t">${fmtT(l.from?.departure || l.startTime)}${sched(l.from?.departure, l.from?.scheduledDeparture)}</span><span><b>${esc(niceStop(l.from?.name))}</b>${track(l.from)}</span></div>
+    <div class="mid">${fmtDur(l.duration || 0)}${l.agencyName ? ' · ' + esc(l.agencyName) : ''}
+      <details class="stops" data-leg="${legKey}"><summary>${stops ? `${stops} fermate intermedie` : (l.intermediateStops ? 'Nessuna fermata intermedia · vedi tutta la corsa' : 'Mostra le fermate')}</summary><div class="stbox"></div></details></div>
+    <div class="stp"><span class="t">${fmtT(l.to?.arrival || l.endTime)}${sched(l.to?.arrival, l.to?.scheduledArrival)}</span><span><b>${esc(niceStop(l.to?.name))}</b>${da > 0 && l.realTime ? ` <span class="late">+${da}′</span>` : ''}${track(l.to)}</span></div>
+    ${tix ? `<div class="tix">${tix}</div>` : ''}
+    ${live ? `<div class="live">${live}</div>` : ''}
   </div>`;
+}
+// Cambio fra due mezzi: dove, quanto a piedi, quanto margine resta (calcolato sugli orari, non garantito)
+function xferInfo(prev, next, walks){
+  const arr = Date.parse(prev.to?.arrival || prev.endTime), dep = Date.parse(next.from?.departure || next.startTime);
+  const walkS = walks.reduce((s, w) => s + (w.duration || 0), 0), missing = walks.some(w => w._missing);
+  return {at: niceStop(prev.to?.name), to: niceStop(next.from?.name), walkMin: walkS ? Math.max(1, Math.round(walkS / 60)) : 0, missing,
+    margin: Math.floor((dep - arr) / 60000 - walkS / 60), realTime: !!(prev.realTime || next.realTime)};
+}
+function xferHtml(x){
+  const cls = x.margin < 0 ? 'risk' : x.margin < 3 ? 'tight' : '';
+  const where = x.to && x.to !== x.at ? `${esc(x.at)} → ${esc(x.to)}` : esc(x.at);
+  const walk = x.missing ? 'tratto a piedi non calcolato' : x.walkMin ? `🚶 ${x.walkMin} min a piedi` : 'stessa fermata';
+  const mg = x.margin < 0 ? 'il mezzo successivo parte prima che tu arrivi: coincidenza a rischio' : `${x.margin} min di margine`;
+  return `<div class="xfer ${cls}"><span class="xi" aria-hidden="true">🔁</span><span><b>Cambio a ${where}</b><small>${walk} · ${mg}${x.realTime ? ' (con i ritardi attuali)' : ''}</small></span></div>`;
+}
+// Tutte le tratte: riquadri per i mezzi, cambi fra un mezzo e l'altro, tratti a piedi solo all'inizio e alla fine
+function legsHtml(legs, ver){
+  let out = '', prev = null, walks = [];
+  for (const l of legs){
+    if (modeGroup(l.mode, ver) === 'piedi'){ walks.push(l); continue; }
+    out += prev ? xferHtml(xferInfo(prev, l, walks)) : walks.map(w => legHtml(w, ver)).join('');
+    out += legHtml(l, ver); prev = l; walks = [];
+  }
+  return out + walks.map(w => legHtml(w, ver)).join('');
 }
 let legSeq = 0; const legStore = {};
 function stopRow(st, cls, kind){
