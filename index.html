@@ -216,6 +216,9 @@ input:focus-visible,select:focus-visible,button:focus-visible,.chip:focus-visibl
 .bbar{display:flex;align-items:center;gap:6px;margin:0 -6px 10px}
 .bbar h2{flex:1;margin:0;font-size:23px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #stIcons{display:flex;gap:2px}
+.stie-tl li.here .stlink{font-weight:800}
+.stie-lines .lb,#stout h3 .lb{display:inline-block;min-width:34px;text-align:center;font-weight:800;padding:2px 8px;border-radius:8px;font-size:16px}
+.bctl[hidden]{display:none}
 .bctl{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
 .bctl .seg{flex:1 1 220px;margin:0}
 #stWhen{margin:0 0 10px}
@@ -560,6 +563,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
         <div class="ibody"><ul>
           <li>Percorsi, orari, tabelloni e tempo reale: <a href="https://transitous.org" target="_blank" rel="noopener">Transitous</a> (servizio comunitario, dati GTFS aperti: <a href="https://transitous.org/sources/" target="_blank" rel="noopener">fonti dei dati</a>)</li>
           <li>Indirizzi e luoghi: <a href="https://photon.komoot.io" target="_blank" rel="noopener">Photon</a></li>
+          <li>Bus urbani di Busto Arsizio (STIE), linee e fermate: <a href="https://www.tplcomoleccovarese.it/atpcolc/zf/index.php/servizi-aggiuntivi/index/index/idtesto/131" target="_blank" rel="noopener">Open Data dell'Agenzia TPL Como, Lecco e Varese</a></li>
           <li>Mappe, linee e fermate: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (ODbL), mappe con <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> · errore sulla mappa? <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">segnalalo a OpenStreetMap</a></li>
           <li>Treni per numero: ViaggiaTreno (servizio non ufficiale)</li>
           <li>Infomobilità: RFI · Scioperi: Ministero delle Infrastrutture e dei Trasporti</li>
@@ -661,7 +665,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
 
 <script>
 'use strict';
-const APP_VERSION = '3.0.0', APP_DATE = '2026-11-27', APP_AUTHOR = 'Pony10';
+const APP_VERSION = '3.1.0', APP_DATE = '2026-11-29', APP_AUTHOR = 'Pony10';
 const API = 'https://api.transitous.org';
 const PLAN_VERSIONS = ['v5', 'v4', 'v3'];
 let planVer = null;           // versione funzionante, scoperta al primo uso
@@ -2422,6 +2426,8 @@ async function renderPickNear(ask = false){
         if (!seen.has(k) || seen.get(k).km > x.km) seen.set(k, x);           // stessa fermata su più banchine: la più vicina
       }
       pickNear = [...seen.values()].sort((a, b) => a.km - b.km).slice(0, 12);
+      const stie = await stieNearby(pos, 0.6, pickNear);                     // bus urbani di Busto (STIE), che negli orari non ci sono
+      if (stie.length) pickNear = [...pickNear, ...stie.slice(0, 6)].sort((a, b) => a.km - b.km).slice(0, 14);
       box.innerHTML = `<div class="sechead"><span>Vicino a te</span></div>` + (pickNear.length ? pickNear.map((x, i) => prowHtml(x, i, 'pn')).join('') : '<div class="msg">Nessuna fermata trovata qui vicino.</div>');
       box.querySelectorAll('[data-pn]').forEach(b => b.onclick = () => openStation(pickNear[+b.dataset.pn]));
       renderPickRecent();
@@ -2442,7 +2448,12 @@ async function renderPickNear(ask = false){
         const b = myPos(), bias = b ? `&place=${b.lat},${b.lon}` : '';
         const r = await fetchT(`${API}/api/v1/geocode?text=${encodeURIComponent(q)}&language=it&type=STOP${bias}`, {signal: ctrl.signal}, 10000);
         pickItems = ((await r.json()) || []).filter(m => m.type === 'STOP').map(stItem).slice(0, 15);
-        out.innerHTML = pickItems.length ? `<div class="sechead"><span>Risultati</span></div>` + pickItems.map((x, i) => prowHtml(x, i, 'ps')).join('') : '<div class="msg">Nessuna fermata o stazione con questo nome.</div>';
+        const nT = pickItems.length, stie = (b && stieNear(b)) || /busto|stie/i.test(q) || !nT ? await stieSearch(q) : [];
+        if (inp.value.trim() !== q) return;
+        pickItems = [...pickItems, ...stie];
+        out.innerHTML = pickItems.length ? (nT ? `<div class="sechead"><span>Risultati</span></div>` + pickItems.slice(0, nT).map((x, i) => prowHtml(x, i, 'ps')).join('') : '')
+          + (stie.length ? `<div class="sechead"><span>Bus urbani Busto Arsizio (STIE)</span></div>` + stie.map((x, i) => prowHtml(x, nT + i, 'ps')).join('') : '')
+          : '<div class="msg">Nessuna fermata o stazione con questo nome.</div>';
         out.querySelectorAll('[data-ps]').forEach(b => b.onclick = () => openStation(pickItems[+b.dataset.ps]));
       }catch(e){ if (e.name !== 'AbortError') out.innerHTML = '<div class="msg err">Ricerca non disponibile ora.</div>'; }
     }, 300);
@@ -2504,7 +2515,119 @@ function openStation(x){
   let r = (store('intervia.stations') || []).filter(y => y.id !== x.id); r.unshift({id: x.id, name: x.name, sub: x.sub || '', lat: x.lat, lon: x.lon, vt: x.vt}); store('intervia.stations', r.slice(0, 8)); renderStRecent();
   $('#stHome').hidden = true; $('#stBoard').hidden = false; $('#stName').textContent = x.name; $('#stIcons').innerHTML = ''; $('#stAlerts').innerHTML = '';
   window.scrollTo(0, 0);
+  $('#stBoard .bctl').hidden = false;
+  if (isStie(x)){ clearInterval(stTimer); return stieStop(x); }
   loadBoard();
+}
+// --- Bus urbani di Busto Arsizio (STIE): linee e fermate dai file KML Open Data dell'Agenzia TPL Como-Lecco-Varese.
+// Gli orari non ci sono (STIE non li pubblica in formato aperto): si mostrano linee, percorsi e fermate, con il link agli orari ufficiali.
+const STIE_URL = 'data/stie-busto.json', STIE_C = {lat: 45.6115, lon: 8.85}, STIE_ORARI = 'https://stie.it/';
+let stieData = null, stieLoading = null;
+function loadStie(){
+  if (stieData) return Promise.resolve(stieData);
+  return stieLoading ||= fetch(STIE_URL).then(r => r.ok ? r.json() : null).then(j => (stieData = j)).catch(() => null).finally(() => { stieLoading = null; });
+}
+const stieNear = p => p && kmBetween(p, STIE_C) < 9;
+const isStie = x => String(x?.id || '').startsWith('stie:');
+const stieTxt = c => { const h = c.replace('#', ''), [r, g, b] = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? '#111' : '#fff'; };
+function stieItem(id, s){ return {id: 'stie:' + id, name: s[0], sub: 'Bus STIE · linee ' + s[4].join(', ') + (s[3] && s[3] !== 'Busto Arsizio' ? ' · ' + s[3] : ''), lat: s[1], lon: s[2], icon: '🚌'}; }
+// Fermate STIE entro maxKm, senza ripetere quelle già trovate da Transitous con lo stesso nome lì vicino
+async function stieNearby(pos, maxKm = 0.6, have = []){
+  if (!stieNear(pos)) return [];
+  const d = await loadStie(); if (!d) return [];
+  const best = new Map();
+  for (const [id, s] of Object.entries(d.stops)){
+    const it = {...stieItem(id, s), km: kmBetween(pos, {lat: s[1], lon: s[2]})};
+    if (it.km > maxKm || have.some(h => norm(h.name).includes(norm(s[0])) && kmBetween(h, it) < 0.08)) continue;
+    const k = norm(s[0]);                                   // le due banchine opposte: si tiene la più vicina
+    if (!best.has(k) || best.get(k).km > it.km) best.set(k, it);
+  }
+  return [...best.values()].sort((a, b) => a.km - b.km);
+}
+async function stieSearch(q){
+  const d = await loadStie(); if (!d || q.length < 2) return [];
+  const n = norm(q).replace(/^busto( arsizio)?\s*/, '').trim(); if (n.length < 2) return [];
+  const best = new Map();
+  for (const [id, s] of Object.entries(d.stops)){
+    if (!norm(s[0]).includes(n)) continue;
+    const it = stieItem(id, s), k = norm(s[0]);
+    if (!best.has(k)) best.set(k, it); else best.get(k).alt = id;
+  }
+  return [...best.values()].sort((a, b) => a.name.localeCompare(b.name, 'it')).slice(0, 12);
+}
+function stieBadge(l, extra = ''){ return `<span class="lb" style="background:${esc(l.color)};color:${stieTxt(l.color)}"${extra}>${esc(l.n)}</span>`; }
+function stieBack(){ return `<button type="button" class="pill" data-stie-back><svg class="i"><use href="#ic-back"/></svg>Torna alla fermata</button>`; }
+function stieMap(el, layers, focus){
+  if (!hasL()) return;
+  const m = L.map(el, {scrollWheelZoom:false}); L.tileLayer(TILE, {maxZoom:19, attribution:TILE_ATTR}).addTo(m);
+  const all = [];
+  for (const {pts, color} of layers){ all.push(...pts); L.polyline(pts, {color:'#fff', weight:8, opacity:.9}).addTo(m); L.polyline(pts, {color, weight:5}).addTo(m); }
+  (focus || []).forEach(f => { all.push([f.lat, f.lon]); L.circleMarker([f.lat, f.lon], {radius: f.big ? 9 : 5, color: f.color || '#111', weight: 3, fillColor: '#fff', fillOpacity: 1}).addTo(m).bindPopup(esc(f.name)); });
+  if (all.length) m.fitBounds(L.latLngBounds(all), {padding:[20, 20], maxZoom: 17});
+  setTimeout(() => m.invalidateSize(), 60);
+}
+// Pagina di una fermata STIE (al posto del tabellone)
+async function stieStop(x){
+  const out = $('#stout'), seq = ++boardSeq;
+  $('#stBoard .bctl').hidden = true; $('#stWhen').hidden = true; $('#stIcons').innerHTML = '🚌';
+  out.innerHTML = '<div class="msg" role="status">Carico le linee…</div>';
+  const d = await loadStie(); if (seq !== boardSeq) return;
+  const sid = x.id.slice(5), s = d && d.stops[sid];
+  if (!s){ out.innerHTML = '<div class="msg err">Dati dei bus urbani non disponibili ora.</div>'; return; }
+  // anche la banchina opposta (stesso nome, a meno di 150 m)
+  const twins = Object.entries(d.stops).filter(([id, t]) => id === sid || (norm(t[0]) === norm(s[0]) && kmBetween({lat: t[1], lon: t[2]}, {lat: s[1], lon: s[2]}) < 0.15)).map(([id]) => id);
+  const lines = d.lines.filter(l => l.vars.some(v => v.stops.some(id => twins.includes(id))));
+  const fk = 'station:' + x.id, fav = isFav(fk);
+  out.innerHTML = `
+    <div class="msg">🚌 <b>Bus urbano di Busto Arsizio (STIE)</b><br>Qui trovi linee, percorsi e fermate. Gli orari non sono ancora in Intervia perché STIE non li pubblica in formato aperto: <a href="${STIE_ORARI}" target="_blank" rel="noopener">orari ufficiali sul sito STIE</a>.</div>
+    <div class="sechead"><span>Linee che passano qui</span></div>
+    <div class="stie-lines">${lines.map(l => {
+      const v = l.vars.find(v => v.stops.some(id => twins.includes(id))), last = d.stops[v.stops[v.stops.length - 1]];
+      return `<button type="button" class="prow" data-stie-line="${esc(l.id)}"><span class="pic">${stieBadge(l)}</span><span class="ptx"><b>Linea ${esc(l.n)}</b><small>verso ${esc(last ? last[0] : '')} · ${v.stops.length} fermate</small></span><span class="pkm">›</span></button>`;
+    }).join('') || '<div class="msg">Nessuna linea trovata per questa fermata.</div>'}</div>
+    <div class="rmap stie-map" style="height:260px;border-radius:16px;margin-top:12px"></div>
+    <div class="sechead"><span>Qui vicino, con gli orari</span></div><div id="stieNear"><div class="msg" role="status">Cerco fermate e stazioni vicine…</div></div>
+    <div class="live" style="margin-top:12px"><button type="button" class="pill" data-stie-fav aria-pressed="${fav}">${fav ? '★ Nei preferiti' : '☆ Aggiungi ai preferiti'}</button></div>
+    <div class="upd">Linee e fermate: Agenzia TPL Como, Lecco e Varese (Open Data) · aggiornati al ${esc(d.built || '')}</div>`;
+  stieMap(out.querySelector('.stie-map'), lines.map(l => ({color: l.color, pts: decodePolyline(l.vars.find(v => v.stops.some(id => twins.includes(id))).pts, 5)})), [{lat: s[1], lon: s[2], name: s[0], big: true}]);
+  out.querySelectorAll('[data-stie-line]').forEach(b => b.onclick = () => stieLine(b.dataset.stieLine, x, twins));
+  out.querySelector('[data-stie-fav]').onclick = () => { toggleFav({type: 'station', key: fk, label: x.name, data: {id: x.id, name: x.name, sub: x.sub, lat: x.lat, lon: x.lon}}); stieStop(x); };
+  // fermate e stazioni vicine coi dati Transitous (treni, altri bus): da lì il tabellone vero
+  try{
+    const r = await fetchT(`${API}/api/v1/reverse-geocode?place=${s[1]},${s[2]}&type=STOP`, {}, 12000);
+    const seen = new Map();
+    for (const m of ((await r.json()) || []).filter(m => m.type === 'STOP' && m.id)){
+      const it = {...stItem(m), km: kmBetween({lat: s[1], lon: s[2]}, m)}, k = norm(it.name);
+      if (it.km < 1.2 && (!seen.has(k) || seen.get(k).km > it.km)) seen.set(k, it);
+    }
+    if (seq !== boardSeq) return;
+    const near = [...seen.values()].sort((a, b) => a.km - b.km).slice(0, 4);
+    const box = $('#stieNear'); if (!box) return;
+    box.innerHTML = near.length ? near.map((n, i) => prowHtml(n, i, 'sn')).join('') : '<div class="msg">Nessun’altra fermata con orari qui vicino.</div>';
+    box.querySelectorAll('[data-sn]').forEach(b => b.onclick = () => openStation(near[+b.dataset.sn]));
+  }catch(e){ const box = $('#stieNear'); if (box) box.innerHTML = '<div class="msg">Fermate vicine non disponibili ora.</div>'; }
+}
+// Una linea: scelta del percorso, mappa e fermate in ordine (ognuna apre la sua pagina)
+async function stieLine(lineId, from, twins = [], vi = null){
+  const d = await loadStie(), l = d && d.lines.find(l => l.id === lineId); if (!l) return;
+  if (vi == null) vi = Math.max(0, l.vars.findIndex(v => v.stops.some(id => twins.includes(id))));
+  const v = l.vars[vi], out = $('#stout');
+  const name = i => d.stops[l.vars[i].stops[0]][0] + ' → ' + d.stops[l.vars[i].stops[l.vars[i].stops.length - 1]][0];
+  out.innerHTML = `${from ? stieBack() : ''}
+    <h3 style="display:flex;align-items:center;gap:10px;margin:14px 4px 6px">${stieBadge(l, ' style="font-size:18px"')} Linea ${esc(l.n)} <small class="sub">STIE · urbano Busto Arsizio</small></h3>
+    ${l.vars.length > 1 ? `<label class="sub" for="stieVar" style="margin:0 4px">Percorso</label><select id="stieVar" class="pill" style="width:100%">${l.vars.map((x, i) => `<option value="${i}"${i === vi ? ' selected' : ''}>${esc(name(i))} (${x.stops.length} fermate)</option>`).join('')}</select>` : `<div class="sub" style="margin:0 4px">${esc(name(0))}</div>`}
+    <div class="rmap stie-map" style="height:260px;border-radius:16px;margin-top:12px"></div>
+    <ol class="tl stie-tl" style="--lc:${esc(l.color)}">${v.stops.map((id, i) => {
+      const s = d.stops[id], here = twins.includes(id), other = s[4].filter(n => n !== l.n);
+      return `<li${here ? ' class="here"' : ''}><button type="button" class="stlink" data-stie-stop="${esc(id)}">${esc(s[0])}${s[3] && s[3] !== 'Busto Arsizio' ? ` <small>(${esc(s[3])})</small>` : ''}</button>${other.length ? ` <small class="sub">· anche ${other.map(n => esc(n)).join(', ')}</small>` : ''}${here ? ' <small><b>· sei qui</b></small>' : ''}</li>`;
+    }).join('')}</ol>
+    <div class="msg" style="margin-top:12px">Orari non disponibili qui: <a href="${STIE_ORARI}" target="_blank" rel="noopener">orari ufficiali STIE</a>.</div>`;
+  const pts = decodePolyline(v.pts, 5);
+  stieMap(out.querySelector('.stie-map'), [{color: l.color, pts}], v.stops.map(id => ({lat: d.stops[id][1], lon: d.stops[id][2], name: d.stops[id][0], color: l.color, big: twins.includes(id)})));
+  const sel = $('#stieVar'); if (sel) sel.onchange = () => stieLine(lineId, from, twins, +sel.value);
+  const back = out.querySelector('[data-stie-back]'); if (back) back.onclick = () => stieStop(from);
+  out.querySelectorAll('[data-stie-stop]').forEach(b => b.onclick = () => openStation(stieItem(b.dataset.stieStop, d.stops[b.dataset.stieStop])));
+  window.scrollTo(0, 0);
 }
 // Riga del tabellone in forma comune (Transitous o ViaggiaTreno)
 function stRow(x){
@@ -2563,6 +2686,7 @@ function boardRow(r){
 let boardSeq = 0, boardState = null;
 async function loadBoard(auto = false){
   clearInterval(stTimer);
+  if (isStie(stSel)) return auto ? undefined : stieStop(stSel);
   const seq = ++boardSeq;
   const out = $('#stout');
   const keepY = window.scrollY;

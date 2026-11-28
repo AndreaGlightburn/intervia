@@ -1,9 +1,9 @@
 // Intervia – service worker
 // L'app si scarica sempre dalla rete scavalcando la cache del browser (cache: 'no-store');
 // la copia salvata serve solo senza connessione. I dati dei servizi esterni non passano di qui.
-const VERSION = '3.0.0';
+const VERSION = '3.1.0';
 const CACHE = 'intervia-' + VERSION;
-const FILES = ['./', './index.html', './manifest.webmanifest', './icons/intervia-icona.svg'];
+const FILES = ['./', './index.html', './manifest.webmanifest', './icons/intervia-icona.svg', './data/stie-busto.json'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))));
   self.skipWaiting();

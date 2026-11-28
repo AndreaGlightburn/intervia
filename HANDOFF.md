@@ -68,6 +68,12 @@ Grafica ispirata (non copiata) a un'app treni di riferimento: leggibilità, spaz
 
 ---
 
+### 0.6 — v3.1.0 (29/11/2026): bus urbani di Busto Arsizio (STIE)
+- `data/stie-busto.json` (≈26 KB, 6 linee: 1, 2, 3, 5, 11, 55 = V204, 217 fermate) generato da `tools/kml_stie.py` dai KML Open Data dell'Agenzia TPL Como-Lecco-Varese. Ordine fermate ricavato dai punti del tracciato (le fermate sono vertici del percorso, tolleranza 4 m). Colori KML aabbggrr → #rrggbb.
+- App: fermate STIE in "Vicino a te" (entro 600 m, se sei entro 9 km da Busto) e nella ricerca (sezione "Bus urbani Busto Arsizio (STIE)"). id `stie:<codice>`; `openStation` → `stieStop` (linee che passano, mappa, fermate/stazioni vicine con orari Transitous, preferiti) → `stieLine` (percorsi, mappa, fermate in ordine cliccabili). Nessun orario: link a stie.it.
+- sw.js mette in cache il JSON. Test: tests/stie.test.mjs.
+- Da fare: orari (GTFS dell'Agenzia se include STIE, o NeTEx MIT) → proporre il feed a Transitous così i bus entrano anche nei percorsi.
+
 ## 1. Audit (Fase A)
 
 | # | Problema | File / funzione | Esito verifica | Impatto | Pr. | Soluzione |

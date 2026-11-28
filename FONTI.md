@@ -23,3 +23,9 @@ Informazioni → Fonti dei dati: Transitous (con link alle fonti), OpenStreetMap
 - Non mostrare mai dati stimati come reali: "programmato", "non ancora partito", "≈ stimato", "ultimo dato del tabellone" restano visibili.
 - Non aumentare la frequenza della raccolta sotto i 10 minuti né il numero massimo di registrazioni senza rivalutare il carico su ViaggiaTreno.
 - I risultati delle registrazioni non sono statistiche ufficiali: valgono per il periodo e le stazioni o i treni registrati, con la copertura indicata nel report.
+
+## Bus urbani di Busto Arsizio (STIE) — aggiunto in 3.1.0 (29/11/2026)
+- **Fonte:** file KML delle linee urbane (V201–V205, V211) dalla pagina Open Data dell'Agenzia TPL Como, Lecco e Varese: https://www.tplcomoleccovarese.it/atpcolc/zf/index.php/servizi-aggiuntivi/index/index/idtesto/131 (file caricati a mano da Andrea, la pagina non è raggiungibile in automatico).
+- **Contenuto:** percorsi e fermate (con codice). **Niente orari.** Convertiti in `data/stie-busto.json` con `tools/kml_stie.py`.
+- **Licenza:** da verificare sulla pagina dell'Agenzia (non letta direttamente); citata come fonte nell'app (Info e pagina fermata).
+- **Orari:** non disponibili in formato aperto. Esiste un dataset NeTEx STIE (con orari) sul Punto di Accesso Nazionale MIT/CCISS (asset 132021), licenza non indicata: possibile fonte futura. BustoBus (app.bustobus.it) NON si usa senza consenso dell'autore; si mette solo il link agli orari ufficiali STIE.
