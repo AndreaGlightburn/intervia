@@ -2,7 +2,7 @@
 
 ## 0. RIPARTENZA — leggere per primo
 
-**Stato pubblicato (27/11/2026):** `main` = **v2.6.0**, online su https://andreaglightburn.github.io/intervia/ · server `server/api.php` **v2.1.3** nel repo: **da caricare a mano su Aruba** insieme a `config.php` (da `config.example.php`, mai nel repo) e da attivare la raccolta su cron-job.org (istruzioni in `server/LEGGIMI.md`). Finché il server non è aggiornato l'app funziona come prima (tabellone senza ritardi ViaggiaTreno, registrazioni con messaggio d'errore).
+**Stato pubblicato (27/11/2026):** `main` = **v2.6.0**, online su https://andreaglightburn.github.io/intervia/ · server `server/api.php` **v2.2.0** nel repo: **da caricare a mano su Aruba** insieme a `config.php` (da `config.example.php`, mai nel repo) e da attivare la raccolta su cron-job.org (istruzioni in `server/LEGGIMI.md`). Finché il server non è aggiornato l'app funziona come prima (tabellone senza ritardi ViaggiaTreno, registrazioni con messaggio d'errore).
 
 **Regole del progetto:** l'app resta un file unico `index.html` (PWA, nessun passaggio di build). Il server PHP sta in `server/` e si carica a mano su Aruba. Niente dati inventati, etichette oneste. A ogni rilascio si alzano insieme `APP_VERSION` (index.html), `VERSION` (sw.js) e `version.json`. Test: `cd tests && npm i && node unit.test.mjs && node smoke.test.mjs`. Push: `git -c push.negotiate=true push origin HEAD:main`. Autore nell'app: "Pony10". Il nome "Intervia" resta provvisorio ("sul nome torneremo").
 
@@ -27,6 +27,19 @@ Grafica ispirata (non copiata) a un'app treni di riferimento: leggibilità, spaz
 - Test: 30 unitari, 35 di interfaccia; prova del server PHP con risposte ViaggiaTreno messe nella cache (vedi cronologia della sessione), PDF generati davvero in Chrome con un mese di dati sintetici.
 
 - **2.6.1–2.7.0:** avviso "raccolta ferma" solo dopo 40 min dalla creazione; api.php 2.1.1 (`nonPartito` = non partito da QUESTA stazione: il ritardo vale se `circolante`/`ultimoRilev`), 2.1.2 (database delle registrazioni mai nella cartella temporanea; `ping` → `rec_storage`). Export **Excel (colori)** con ExcelJS da unpkg (`recXlsx`): ritardo verde ≤5 / arancione 6–15 / rosso >15; soppressi su riga grigia barrata con etichetta SOPPRESSO bianca su rosso scuro (stesso stile nel PDF); foglio Legenda; filtri, intestazione bloccata, stampa orizzontale.
+
+### 0.3 Rilascio 2.8.0 + api.php 2.2.0 — FATTO (fase 1 "consolidamento", dopo le valutazioni di ChatGPT e Gemini)
+- **Compatibilità:** `API_MIN = '2.2.0'`, `checkServer()` (ping) → avviso `.srvver` in Registrazioni e Informazioni → Server dati se api.php è più vecchio o se il database non è permanente.
+- **SRI:** Leaflet (sha256 ufficiali) e `LIBS` jsPDF/autotable/ExcelJS (sha384 calcolati dai pacchetti npm, identici a unpkg); `loadScript([src, integrity])`.
+- **Chiave cron nell'header** `X-Intervia-Key` (cron-job.org → Advanced → Headers); `&k=` resta per compatibilità.
+- **Copertura:** tabella `cov` (raccolte riuscite per registrazione e giorno, interruzione più lunga) aggiornata da `collect`; `rec_data` la restituisce; `coverage()` nel PDF: regolare (≤ 40 min) / con interruzioni / assente / n.d. (giorni raccolti con server < 2.2).
+- **Backup/ripristino:** `rec_backup` (JSON portabile, formato `intervia-backup` v1) e `rec_restore` (INSERT OR IGNORE, colonne in whitelist, registrazioni con stesso id ma diverse saltate). Solo gestori. Provato con perdita completa del database.
+- **Report:** filtro "Giorni nei report" (feriali / sabato / domenica e festivi nazionali con Pasquetta: `dayType`, `easter`) su PDF ed Excel; colonna "Giorno" in CSV ed Excel; campione minimo (`MIN_N = 5` per treno, avviso sotto 20 passaggi).
+- **Accessibilità:** il Tab resta dentro le finestre a tutto schermo (Informazioni, Registrazioni, Mappa), Esc chiude la mappa, il fuoco torna al pulsante d'origine.
+- **Fonti:** `FONTI.md` (condizioni verificate il 28/11/2026); link richiesto da Transitous a transitous.org/sources e "fixthemap" di OSM nelle Informazioni.
+- Test: 33 unitari, 40 di interfaccia; prove PHP (header, copertura, backup, ripristino dopo cancellazione, file manomesso) e Chrome (SRI, Tab, PDF con copertura e filtro).
+
+**Fasi successive concordate:** 2.9 pendolare leggero ("I miei tragitti", condividi percorso, esporta nel calendario ICS); 3.0 Osservatorio (confronto treni/fasce orarie "quale conviene", periodi a confronto, campione sempre visibile); poi notifiche push, rischio coincidenze dallo storico, "Intorno a me". Scartati o rinviati: riscrittura di tutti gli innerHTML (già con escape), CSP rigida, framework, percorsi accessibili (dati assenti).
 
 **Da fare dopo:** verificare con dati veri i nomi stazione Transitous ↔ ViaggiaTreno (Ferrovienord: Cadorna, Saronno); eventuale avviso nell'app a fine registrazione; punti aperti del report (M2 Leaflet in locale, M4, M8, M9, C1–C5, B4).
 

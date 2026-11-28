@@ -35,7 +35,8 @@ function grab(name) {
 const names = ['RAIL', 'modeGroup', 'apiModes', 'TICKETS', 'ticketLinks', 'TZ', 'romeDay', 'tzOffsetMin', 'romeISO',
   'COORD_RE', 'kmBetween', 'shiftLeg', 'applySnap', 'filterIt', 'walkMeters', 'transferMargins', 'nTransit', 'SORTS',
   'parseLineQuery', 'decodePolyline', 'delayMin', 'ERR_MSG', 'NetError', 'fetchT', 'httpKind', 'OPTIONAL_PARAMS',
-  'fmtT', 'titleCase', 'dmy', 'hm', 'SRC_TXT', 'recCsv', 'recStats', 'DELAY_BINS', 'delayHistogram', 'groupBy', 'tripsByDay', 'mergeVt', 'pt'];
+  'fmtT', 'titleCase', 'dmy', 'hm', 'SRC_TXT', 'recCsv', 'recStats', 'DELAY_BINS', 'delayHistogram', 'groupBy', 'tripsByDay', 'mergeVt', 'pt',
+  'easter', 'FESTIVI', 'dayType', 'WD_TXT', 'dayLabel', 'verCmp', 'addDays', 'COV_GAP', 'coverage'];
 const ctx = { console, URLSearchParams, Intl, Date, Math, AbortController, DOMException, setTimeout, clearTimeout, last: null, stArr: false };
 vm.createContext(ctx);
 for (const n of names) vm.runInContext(grab(n).replace(/^const /, 'var ').replace(/^class (\w+)/, 'var $1 = class $1'), ctx);
@@ -223,9 +224,9 @@ await test('treno: un viaggio al giorno, partenza dalla prima fermata e arrivo a
 });
 await test('CSV: separatore ";", BOM per Excel, campi con ";" tra virgolette, orari italiani', () => {
   const csv = ctx.recCsv([R({ real: Date.parse('2026-11-27T07:06:00Z'), delay: 6, dest: 'MORTARA; VIA VIGEVANO' })]);
-  assert.ok(csv.startsWith('﻿Data;Treno;'));
+  assert.ok(csv.startsWith('﻿Data;Giorno;Treno;'));
   const line = csv.split('\r\n')[1];
-  assert.match(line, /^27\/11\/2026;10062;REG;Milano Rogoredo;"Mortara; Via Vigevano";Abbiategrasso;S01067;partenza;08:00;08:06;6;2;1;no;orario reale;sì$/);
+  assert.match(line, /^27\/11\/2026;ven;10062;REG;Milano Rogoredo;"Mortara; Via Vigevano";Abbiategrasso;S01067;partenza;08:00;08:06;6;2;1;no;orario reale;sì$/);
 });
 await test('tabellone: ritardi ViaggiaTreno uniti per numero, treni mancanti aggiunti, "non ancora partito" onesto', () => {
   const base = Date.parse('2026-11-27T11:00:00Z');
@@ -244,6 +245,32 @@ await test('tabellone: ritardi ViaggiaTreno uniti per numero, treni mancanti agg
 await test('testi del PDF: niente caratteri che i font standard non sanno scrivere', () => {
   assert.equal(ctx.pt('Milano → Mortara +3′ ≈ 5 – fine…'), "Milano - Mortara +3' ~ 5 - fine...");
   assert.equal(ctx.pt('Città perché'), 'Città perché');
+});
+
+console.log('Rilascio 2.8.0');
+await test('tipo di giorno: feriali, sabato, domeniche e festivi nazionali (anche Pasquetta)', () => {
+  assert.equal(ctx.dayType('2026-11-27'), 'feriale'); assert.equal(ctx.dayType('2026-11-28'), 'sabato'); assert.equal(ctx.dayType('2026-11-29'), 'festivo');
+  assert.equal(ctx.dayType('2026-12-08'), 'festivo', 'Immacolata di martedì'); assert.equal(ctx.dayType('2026-06-02'), 'festivo');
+  assert.equal(ctx.dayType('2026-04-06'), 'festivo', 'Pasquetta 2026'); assert.equal(ctx.dayType('2027-03-29'), 'festivo', 'Pasquetta 2027');
+  assert.equal(ctx.dayType('2027-03-30'), 'feriale');
+  assert.equal(ctx.dayLabel('2026-12-08'), 'mar (festivo)'); assert.equal(ctx.dayLabel('2026-11-29'), 'dom');
+});
+await test('versione del server: confronto numerico (2.10 viene dopo 2.9)', () => {
+  assert.ok(ctx.verCmp('2.1.3', '2.2.0') < 0); assert.ok(ctx.verCmp('2.2.0', '2.2.0') === 0); assert.ok(ctx.verCmp('2.10.0', '2.9.9') > 0); assert.ok(ctx.verCmp('3', '2.2.0') > 0);
+});
+await test('copertura: regolare, con buchi, assente, non disponibile (server vecchio)', () => {
+  const mid = d => Date.parse(d + 'T00:00:00+01:00') / 1000;
+  const rec = { start: '2026-11-20', end: '2026-12-31', created: mid('2026-11-20') - 3600 };
+  const full = d => ({ day: d, runs: 144, first: mid(d) + 300, last: mid(d) + 86400 - 400, maxgap: 900 });
+  const cov = [full('2026-11-22'), { ...full('2026-11-23'), maxgap: 3 * 3600 }, full('2026-11-25')];
+  const rows = [{ day: '2026-11-20' }, { day: '2026-11-21' }];
+  const now = mid('2026-11-25') + 86400 - 100;
+  const c = ctx.coverage(rec, cov, rows, now);
+  const st = Object.fromEntries(c.map(x => [x.day, x.state]));
+  assert.equal(c.length, 6);
+  assert.equal(st['2026-11-20'], 'n.d.'); assert.equal(st['2026-11-21'], 'n.d.');
+  assert.equal(st['2026-11-22'], 'regolare'); assert.equal(st['2026-11-23'], 'buchi'); assert.equal(st['2026-11-24'], 'assente'); assert.equal(st['2026-11-25'], 'regolare');
+  assert.equal(c.find(x => x.day === '2026-11-23').gap, 3 * 3600);
 });
 
 console.log(`\n${passed} passati, ${failed} falliti`);

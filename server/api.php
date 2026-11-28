@@ -14,7 +14,9 @@
  *
  *   Registrazione dei ritardi (richiedono la chiave in config.php, inviata in POST come k=…):
  *   POST a=rec_list | rec_add | rec_stop | rec_del | rec_data   gestione e dati dall'app
- *   api.php?a=collect&k=CHIAVE                    raccolta, da chiamare ogni 10–15 minuti (cron-job.org)
+ *   POST a=rec_backup | rec_restore               copia completa e ripristino (solo gestori)
+ *   api.php?a=collect  + header X-Intervia-Key    raccolta, da chiamare ogni 10 minuti (cron-job.org);
+ *                                                 la chiave nell'indirizzo (&k=…) funziona ancora ma è sconsigliata
  */
 
 @ini_set('display_errors', '0');
@@ -157,13 +159,13 @@ function vt($path, $ttl) {
 }
 
 $a = $_GET['a'] ?? '';
-if (!in_array($a, ['ping', 'diag', 'train', 'info', 'strikes', 'lines', 'line', 'citylines', 'board', 'stsearch', 'rec_list', 'rec_add', 'rec_del', 'rec_data', 'rec_stop', 'collect'], true)) fail('Azione non valida', 400);
+if (!in_array($a, ['ping', 'diag', 'train', 'info', 'strikes', 'lines', 'line', 'citylines', 'board', 'stsearch', 'rec_list', 'rec_add', 'rec_del', 'rec_data', 'rec_stop', 'rec_backup', 'rec_restore', 'collect'], true)) fail('Azione non valida', 400);
 rate_limit('all', 90);
 if (in_array($a, ['lines', 'line', 'citylines', 'diag'], true)) rate_limit('heavy', $a === 'citylines' || $a === 'diag' ? 12 : 40);
 housekeeping();
 
 /* ---------- Verifica ---------- */
-if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.1.3', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
+if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.2.0', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
 if ($a === 'diag') {   // verifica in PARALLELO se il server raggiunge le fonti (risposta entro ~10 s)
     @set_time_limit(30);
     $q = rawurlencode('[out:json][timeout:5];node(1);out;');
@@ -526,11 +528,12 @@ function rec_cfg() {
     return $users;
 }
 function rec_auth($a) {
-    $k = (string)($_POST['k'] ?? $_GET['k'] ?? '');
+    // chiave: corpo POST (app), header X-Intervia-Key (cron-job.org) o, per compatibilità, indirizzo
+    $k = (string)($_POST['k'] ?? $_SERVER['HTTP_X_INTERVIA_KEY'] ?? $_GET['k'] ?? '');
     $me = null;
     foreach (rec_cfg() as $u) if ($k !== '' && hash_equals($u['key'], $k)) { $me = $u; break; }
     if (!$me) { usleep(300000); fail('Chiave delle registrazioni errata', 403); }
-    $allowed = ['collect' => ['cron', 'gestore'], 'rec_add' => ['gestore'], 'rec_stop' => ['gestore'], 'rec_del' => ['gestore'], 'rec_list' => ['gestore', 'lettore'], 'rec_data' => ['gestore', 'lettore']];
+    $allowed = ['collect' => ['cron', 'gestore'], 'rec_add' => ['gestore'], 'rec_stop' => ['gestore'], 'rec_del' => ['gestore'], 'rec_backup' => ['gestore'], 'rec_restore' => ['gestore'], 'rec_list' => ['gestore', 'lettore'], 'rec_data' => ['gestore', 'lettore']];
     if (!in_array($me['role'], $allowed[$a], true))
         fail($me['role'] === 'lettore' ? 'La tua chiave è di sola lettura: puoi scaricare report e dati, non creare o eliminare registrazioni.' : 'Questa chiave serve solo alla raccolta automatica.', 403);
     return $me;
@@ -549,7 +552,15 @@ function rec_db() {
     $db->exec('CREATE TABLE IF NOT EXISTS obs (rec_id INTEGER NOT NULL, day TEXT NOT NULL, train TEXT NOT NULL, cat TEXT, origin TEXT, dest TEXT, station TEXT, station_id TEXT NOT NULL,
         kind TEXT NOT NULL, sched INTEGER, real INTEGER, delay INTEGER, track TEXT, track_sched TEXT, cancelled INTEGER DEFAULT 0, src TEXT, final INTEGER DEFAULT 0,
         o TEXT, d INTEGER, seen INTEGER, PRIMARY KEY (rec_id, day, train, station_id, kind))');
+    // copertura: quante raccolte riuscite per registrazione e giorno, e il buco più lungo fra due raccolte
+    $db->exec('CREATE TABLE IF NOT EXISTS cov (rec_id INTEGER NOT NULL, day TEXT NOT NULL, runs INTEGER NOT NULL, first INTEGER, last INTEGER, maxgap INTEGER, PRIMARY KEY (rec_id, day))');
     return $db;
+}
+function cov_mark($db, $recId, $now) {
+    $day = date('Y-m-d', $now);
+    $q = $db->prepare('SELECT * FROM cov WHERE rec_id = ? AND day = ?'); $q->execute([$recId, $day]); $c = $q->fetch();
+    if (!$c) { $db->prepare('INSERT INTO cov (rec_id, day, runs, first, last, maxgap) VALUES (?, ?, 1, ?, ?, 0)')->execute([$recId, $day, $now, $now]); return; }
+    $db->prepare('UPDATE cov SET runs = runs + 1, last = ?, maxgap = MAX(maxgap, ?) WHERE rec_id = ? AND day = ?')->execute([$now, $now - $c['last'], $recId, $day]);
 }
 function rec_status($r, $today) { return !empty($r['stopped']) || $today > $r['end'] ? 'completata' : ($today < $r['start'] ? 'attesa' : 'in corso'); }
 function day_of($ms) { return date('Y-m-d', intdiv((int)$ms, 1000)); }
@@ -638,7 +649,7 @@ function collect_rec($db, $r, $deadline) {
     }
 }
 
-if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'collect'], true)) {
+if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'rec_backup', 'rec_restore', 'collect'], true)) {
     $me = rec_auth($a);
     $db = rec_db();
     try { $db->exec('ALTER TABLE recs ADD COLUMN created_by TEXT'); } catch (Throwable $e) {}   // colonne aggiunte dopo la 2.1.0
@@ -654,7 +665,7 @@ if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'col
         foreach ($recs as $r) {
             if (time() > $deadline) break;
             $err = null;
-            try { $db->beginTransaction(); collect_rec($db, $r, $deadline); $db->commit(); }
+            try { $db->beginTransaction(); collect_rec($db, $r, $deadline); cov_mark($db, $r['id'], time()); $db->commit(); }
             catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); $err = substr($e->getMessage() . ($LAST_ERR ? ' (' . $LAST_ERR . ')' : ''), 0, 200); }
             $db->prepare('UPDATE recs SET last_run = ?, last_err = ? WHERE id = ?')->execute([time(), $err, $r['id']]);
             $done[] = ['id' => (int)$r['id'], 'error' => $err];
@@ -692,6 +703,47 @@ if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'col
            ->execute([$kind, $code, $origin ?: null, $label ?: $code, $start, $end, $kind === 'station' ? $dirs : null, time(), $me['name']]);
         out(['ok' => true, 'id' => (int)$db->lastInsertId()]);
     }
+    if ($a === 'rec_backup') {                          // copia completa e portabile (JSON) di tutte le registrazioni
+        $dump = ['format' => 'intervia-backup', 'version' => 1, 'created' => date('c'), 'by' => $me['name']];
+        foreach (['recs', 'obs', 'cov'] as $t) {
+            $st = $db->query("SELECT * FROM $t"); $dump[$t] = ['cols' => [], 'rows' => []];
+            for ($i = 0; $i < $st->columnCount(); $i++) $dump[$t]['cols'][] = $st->getColumnMeta($i)['name'];
+            $dump[$t]['rows'] = $st->fetchAll(PDO::FETCH_NUM);
+        }
+        out(['ok' => true, 'backup' => $dump]);
+    }
+    if ($a === 'rec_restore') {                         // aggiunge ciò che manca; non sovrascrive i dati già presenti
+        $d = json_decode((string)($_POST['data'] ?? ''), true);
+        if (!is_array($d) || ($d['format'] ?? '') !== 'intervia-backup') fail('File di backup non valido (serve un backup di Intervia in formato .json)', 400);
+        $known = ['recs' => ['id', 'kind', 'code', 'origin', 'label', 'start', 'end', 'dirs', 'created', 'last_run', 'last_err', 'created_by', 'stopped'],
+                  'obs' => ['rec_id', 'day', 'train', 'cat', 'origin', 'dest', 'station', 'station_id', 'kind', 'sched', 'real', 'delay', 'track', 'track_sched', 'cancelled', 'src', 'final', 'o', 'd', 'seen'],
+                  'cov' => ['rec_id', 'day', 'runs', 'first', 'last', 'maxgap']];
+        $added = []; $skip = [];
+        $db->beginTransaction();
+        try {
+            foreach ($known as $t => $allowed) {
+                $cols = $d[$t]['cols'] ?? []; $rows = $d[$t]['rows'] ?? [];
+                if (!is_array($cols) || !is_array($rows) || array_diff($cols, $allowed)) throw new Exception("tabella $t non valida");
+                if (!$cols) { $added[$t] = 0; continue; }
+                $st = $db->prepare("INSERT OR IGNORE INTO $t (" . implode(', ', $cols) . ') VALUES (' . implode(', ', array_fill(0, count($cols), '?')) . ')');
+                $n = 0; $ri = array_search($t === 'recs' ? 'id' : 'rec_id', $cols, true);
+                if ($ri === false) throw new Exception("tabella $t senza identificativo");
+                foreach ($rows as $row) {
+                    if (!is_array($row) || count($row) !== count($cols)) continue;
+                    $row = array_values($row);
+                    if ($t === 'recs') {                       // stesso numero ma registrazione diversa: non si mescola
+                        $x = array_combine($cols, $row);
+                        $ex = $db->prepare('SELECT kind, code, start FROM recs WHERE id = ?'); $ex->execute([$x['id']]); $ex = $ex->fetch();
+                        if ($ex && ($ex['kind'] !== ($x['kind'] ?? null) || $ex['code'] !== ($x['code'] ?? null) || $ex['start'] !== ($x['start'] ?? null))) { $skip[(int)$x['id']] = true; continue; }
+                    } elseif (!empty($skip[(int)$row[$ri]])) continue;
+                    $st->execute($row); $n += $st->rowCount();
+                }
+                $added[$t] = $n;
+            }
+            $db->commit();
+        } catch (Throwable $e) { $db->rollBack(); fail('Ripristino non riuscito: ' . $e->getMessage(), 400); }
+        out(['ok' => true, 'added' => $added, 'skipped' => array_keys($skip)]);
+    }
     $id = (int)($_POST['id'] ?? 0);
     $r = $db->prepare('SELECT * FROM recs WHERE id = ?'); $r->execute([$id]); $r = $r->fetch();
     if (!$r) fail('Registrazione non trovata', 404);
@@ -704,6 +756,7 @@ if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'col
     }
     if ($a === 'rec_del') {
         $db->prepare('DELETE FROM obs WHERE rec_id = ?')->execute([$id]);
+        $db->prepare('DELETE FROM cov WHERE rec_id = ?')->execute([$id]);
         $db->prepare('DELETE FROM recs WHERE id = ?')->execute([$id]);
         out(['ok' => true]);
     }
@@ -711,7 +764,8 @@ if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'col
         $q = $db->prepare('SELECT day, train, cat, origin, dest, station, station_id, kind, sched, real, delay, track, track_sched, cancelled, src, final FROM obs WHERE rec_id = ? ORDER BY sched');
         $q->execute([$id]);
         $r['status'] = rec_status($r, $today);
-        out(['ok' => true, 'rec' => $r, 'rows' => $q->fetchAll(PDO::FETCH_NUM),
+        $c = $db->prepare('SELECT day, runs, first, last, maxgap FROM cov WHERE rec_id = ? ORDER BY day'); $c->execute([$id]);
+        out(['ok' => true, 'rec' => $r, 'rows' => $q->fetchAll(PDO::FETCH_NUM), 'cov' => $c->fetchAll(),
              'cols' => ['day', 'train', 'cat', 'origin', 'dest', 'station', 'station_id', 'kind', 'sched', 'real', 'delay', 'track', 'track_sched', 'cancelled', 'src', 'final']]);
     }
 }

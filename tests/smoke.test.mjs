@@ -540,5 +540,47 @@ await test('Interrompi: doppio tocco, poi rec_stop; non compare sulle registrazi
   assert.ok(await until(() => /interrotta il/.test(d.querySelector('[data-rec="1"]')?.textContent || '')));
   assert.ok(!d.querySelector('[data-rstop="1"]'));
 });
+console.log('Rilascio 2.8.0');
+await test('server indietro di versione: avviso chiaro nelle Registrazioni e in Informazioni', async () => {
+  let ver = '2.1.1';
+  const { w, d } = await boot((u, o, w) => {
+    if (u.includes('a=ping')) return json(w, { ok: true, version: ver, php: '8', curl: true, sqlite: true, rec: true });
+    if (u.includes('a=rec_list')) return json(w, { ok: true, me: { name: 'Andrea', role: 'gestore' }, recs: [] });
+    return json(w, []);
+  });
+  w.localStorage.setItem('intervia.reckey', JSON.stringify('giusta-123456'));
+  w.eval('openRec()');
+  assert.ok(await until(() => /richiede almeno 2\.2\.0/.test(d.querySelector('#recModal .srvver').textContent)));
+  assert.ok(d.querySelector('#recModal .srvver').classList.contains('warn'));
+  assert.ok(!d.getElementById('recBackup').hidden, 'il gestore vede il backup');
+  ver = '2.2.0'; await w.eval('checkServer(true)');
+  assert.match(d.querySelector('#infoModal .srvver').textContent, /compatibile/);
+});
+await test('lettore: niente backup; backup del gestore scarica il JSON', async () => {
+  let role = 'lettore', got = false;
+  const { w, d } = await boot((u, o, w) => {
+    if (u.includes('a=ping')) return json(w, { ok: true, version: '2.2.0' });
+    if (u.includes('a=rec_list')) return json(w, { ok: true, me: { name: 'Luca', role }, recs: [] });
+    if (u.includes('a=rec_backup')) { got = true; return json(w, { ok: true, backup: { format: 'intervia-backup', recs: { cols: ['id'], rows: [[1]] }, obs: { cols: [], rows: [] }, cov: { cols: [], rows: [] } } }); }
+    return json(w, []);
+  });
+  w.localStorage.setItem('intervia.reckey', JSON.stringify('giusta-123456'));
+  w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {};
+  w.eval('openRec()');
+  assert.ok(await until(() => d.getElementById('recForm').hidden));
+  assert.ok(d.getElementById('recBackup').hidden);
+  role = 'gestore'; d.getElementById('recReload').click();
+  assert.ok(await until(() => !d.getElementById('recBackup').hidden));
+  d.getElementById('recBkDown').click();
+  assert.ok(await until(() => /Backup scaricato: 1 registrazioni/.test(d.getElementById('recBkMsg').textContent)));
+  assert.ok(got);
+});
+await test('Leaflet caricato con firma di integrità', async () => {
+  const raw = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(raw, /leaflet\.js" integrity="sha256-[A-Za-z0-9+\/=]+" crossorigin/);
+  assert.match(raw, /leaflet\.css" integrity="sha256-/);
+  assert.equal((raw.match(/sha384-/g) || []).length, 3, 'firme per jsPDF, autotable, ExcelJS');
+});
+
 console.log(`\n${passed} passati, ${failed} falliti`);
 process.exit(failed ? 1 : 0);
