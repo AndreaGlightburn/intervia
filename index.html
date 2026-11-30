@@ -3264,7 +3264,7 @@ async function checkUpdate(manual){
       if (tried === v.version && !manual) return v;                 // evita ricariche in loop
       try{ sessionStorage.setItem('intervia.reloadFor', v.version); }catch(e){}
       try{ const reg = await navigator.serviceWorker?.getRegistration(); await reg?.update(); }catch(e){}
-      try{ for (const k of await caches.keys()) await caches.delete(k); }catch(e){}
+      try{ for (const k of await caches.keys()) if (k.startsWith('intervia-')) await caches.delete(k); }catch(e){}   // solo le cache di Intervia: il dominio è condiviso con altre app
       location.reload();
     }
     return v;
