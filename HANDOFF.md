@@ -74,6 +74,11 @@ Grafica ispirata (non copiata) a un'app treni di riferimento: leggibilità, spaz
 - sw.js mette in cache il JSON. Test: tests/stie.test.mjs.
 - Da fare: orari (GTFS dell'Agenzia se include STIE, o NeTEx MIT) → proporre il feed a Transitous così i bus entrano anche nei percorsi.
 
+### 0.7 — v3.2.0 + api 2.3.0 (03/12/2026): soppressi nei report
+- Server: soppresso anche con `tipoTreno` = ST (tabellone e andamento); nuova colonna `obs.note` ("soppresso", "soppresso in parte: …", "fermata soppressa") col testo `subTitle` di ViaggiaTreno; `rec_list` dà `ncanc` (passaggi soppressi; per i treni: giorni). Backup/ripristino includono `note`.
+- App: `cancKind/cancTxt/cancDetail`; PDF stazione con sezione "Treni soppressi" (conteggio e %, grafico per giorno, treni soppressi più volte, elenco completo fino a 300 righe); PDF treno con sezione "Soppressioni" (giorni interi / in parte) e "SP" nel grafico; Excel con fogli Riepilogo (per treno o per giorno) e Soppressi, colonna Nota; CSV con colonna "Nota soppressione"; scheda registrazione con "✕ N soppressi".
+- Limite noto: un treno soppresso che sparisce dal tabellone ViaggiaTreno non viene visto da una registrazione di stazione.
+
 ## 1. Audit (Fase A)
 
 | # | Problema | File / funzione | Esito verifica | Impatto | Pr. | Soluzione |

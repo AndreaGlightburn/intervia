@@ -35,7 +35,7 @@ function grab(name) {
 const names = ['RAIL', 'modeGroup', 'apiModes', 'TICKETS', 'ticketLinks', 'TZ', 'romeDay', 'tzOffsetMin', 'romeISO',
   'COORD_RE', 'kmBetween', 'shiftLeg', 'applySnap', 'filterIt', 'walkMeters', 'transferMargins', 'nTransit', 'SORTS',
   'parseLineQuery', 'decodePolyline', 'delayMin', 'ERR_MSG', 'NetError', 'fetchT', 'httpKind', 'OPTIONAL_PARAMS',
-  'fmtT', 'titleCase', 'dmy', 'hm', 'SRC_TXT', 'recCsv', 'recStats', 'DELAY_BINS', 'delayHistogram', 'groupBy', 'tripsByDay', 'mergeVt', 'pt',
+  'fmtT', 'titleCase', 'dmy', 'hm', 'SRC_TXT', 'cancKind', 'cancTxt', 'cancDetail', 'recCsv', 'recStats', 'DELAY_BINS', 'delayHistogram', 'groupBy', 'tripsByDay', 'mergeVt', 'pt',
   'easter', 'FESTIVI', 'dayType', 'WD_TXT', 'dayLabel', 'verCmp', 'addDays', 'COV_GAP', 'coverage',
   'fmtD', 'fmtDur', 'ICON', 'NAME', 'TRIP_WD', 'daysText', 'plusDay', 'nextOccurrence', 'tripPick', 'itinText', 'icsFor', 'niceStop', 'niceLine', 'xferInfo', 'BYDAY', 'romeLocal', 'VTZ_ROME', 'remindIcs'];
 const ctx = { console, URLSearchParams, Intl, Date, Math, AbortController, DOMException, setTimeout, clearTimeout, last: null, stArr: false };
@@ -227,7 +227,7 @@ await test('CSV: separatore ";", BOM per Excel, campi con ";" tra virgolette, or
   const csv = ctx.recCsv([R({ real: Date.parse('2026-11-27T07:06:00Z'), delay: 6, dest: 'MORTARA; VIA VIGEVANO' })]);
   assert.ok(csv.startsWith('﻿Data;Giorno;Treno;'));
   const line = csv.split('\r\n')[1];
-  assert.match(line, /^27\/11\/2026;ven;10062;REG;Milano Rogoredo;"Mortara; Via Vigevano";Abbiategrasso;S01067;partenza;08:00;08:06;6;2;1;no;orario reale;sì$/);
+  assert.match(line, /^27\/11\/2026;ven;10062;REG;Milano Rogoredo;"Mortara; Via Vigevano";Abbiategrasso;S01067;partenza;08:00;08:06;6;2;1;no;orario reale;sì;$/);
 });
 await test('tabellone: ritardi ViaggiaTreno uniti per numero, treni mancanti aggiunti, "non ancora partito" onesto', () => {
   const base = Date.parse('2026-11-27T11:00:00Z');
@@ -348,6 +348,23 @@ await test('Avvisami: evento con ora italiana, ricorrenza settimanale nei giorni
   assert.match(ics, /DTSTART;TZID=Europe\/Rome:20261128T055400/); assert.ok(!/RRULE:FREQ=WEEKLY/.test(ics)); assert.match(ics, /TRIGGER:-PT15M/);
   const summer = { ...l, from: { ...l.from, scheduledDeparture: '2027-06-01T03:54:00Z' }, to: { ...l.to, scheduledArrival: '2027-06-01T04:34:00Z' } };
   assert.match(ctx.remindIcs(summer, 'v5', { nowMs: 0 }), /DTSTART;TZID=Europe\/Rome:20270601T055400/, 'ora legale: sempre 05:54');
+});
+
+console.log('Rilascio 3.2.0');
+await test('Soppressi: tipo dalla nota, CSV con colonna nota, giorni soppressi in parte', () => {
+  assert.equal(ctx.cancKind({ cancelled: 1, note: 'soppresso: Treno cancellato' }), 'totale');
+  assert.equal(ctx.cancKind({ cancelled: 1, note: 'soppresso in parte: Treno cancellato da A a B' }), 'parziale');
+  assert.equal(ctx.cancKind({ cancelled: 1 }), 'totale', 'senza nota (server vecchio): soppresso');
+  assert.equal(ctx.cancKind({ cancelled: 0, note: 'x' }), '');
+  assert.equal(ctx.cancTxt({ cancelled: 1, note: 'fermata soppressa' }), 'FERMATA SOPPRESSA');
+  assert.equal(ctx.cancDetail({ note: 'soppresso in parte: Treno cancellato da A a B' }), 'Treno cancellato da A a B');
+  const csv = ctx.recCsv([{ day: '2026-12-01', train: '1', cat: 'REG', kind: 'dep', sched: 0, cancelled: 1, final: 1, note: 'soppresso in parte: da A a B' }]);
+  assert.match(csv, /SOPPRESSO IN PARTE;/); assert.match(csv, /;da A a B\r\n$/);
+  const rows = [{ day: '2026-12-01', kind: 'dep', sched: 1, cancelled: 0, final: 1 }, { day: '2026-12-01', kind: 'arr', sched: 2, cancelled: 1, final: 1, note: 'soppresso in parte: x' },
+    { day: '2026-12-02', kind: 'dep', sched: 1, cancelled: 1, final: 1 }, { day: '2026-12-02', kind: 'arr', sched: 2, cancelled: 1, final: 1 }];
+  const t = ctx.tripsByDay(rows);
+  assert.equal(JSON.stringify(t.map(x => [x.cancelled, x.partial])), JSON.stringify([[false, true], [true, false]]));
+  assert.equal(t[0].note, 'soppresso in parte: x');
 });
 
 console.log(`\n${passed} passati, ${failed} falliti`);

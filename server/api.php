@@ -169,7 +169,7 @@ if (in_array($a, ['lines', 'line', 'citylines', 'diag'], true)) rate_limit('heav
 housekeeping();
 
 /* ---------- Verifica ---------- */
-if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.2.1', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
+if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.3.0', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
 if ($a === 'diag') {   // verifica in PARALLELO se il server raggiunge le fonti (risposta entro ~10 s)
     @set_time_limit(30);
     $q = rawurlencode('[out:json][timeout:5];node(1);out;');
@@ -494,7 +494,7 @@ function vt_board($stId, $kind, $t, $ttl = 50) {
             'inStation' => !empty($arr ? ($x['inStazione'] ?? false) : ($x['inStazione'] ?? false)),
             'track' => $arr ? ($x['binarioEffettivoArrivoDescrizione'] ?? null) : ($x['binarioEffettivoPartenzaDescrizione'] ?? null),
             'trackSched' => $arr ? ($x['binarioProgrammatoArrivoDescrizione'] ?? null) : ($x['binarioProgrammatoPartenzaDescrizione'] ?? null),
-            'cancelled' => isset($x['provvedimento']) && $x['provvedimento'] == 1,
+            'cancelled' => (isset($x['provvedimento']) && $x['provvedimento'] == 1) || ($x['tipoTreno'] ?? '') === 'ST',
             'origin' => $x['origine'] ?? null, 'dest' => $x['destinazione'] ?? null,
             'o' => $x['codOrigine'] ?? null, 'd' => $x['dataPartenzaTreno'] ?? null,
             'client' => VT_CLIENT[$x['codiceCliente'] ?? 0] ?? null,
@@ -572,8 +572,8 @@ function day_of($ms) { return date('Y-m-d', intdiv((int)$ms, 1000)); }
 // Salva/aggiorna un'osservazione senza mai cancellare un dato definitivo
 function obs_put($db, $r) {
     static $st = null;
-    if (!$st) $st = $db->prepare('INSERT INTO obs (rec_id, day, train, cat, origin, dest, station, station_id, kind, sched, real, delay, track, track_sched, cancelled, src, final, o, d, seen)
-        VALUES (:rec_id, :day, :train, :cat, :origin, :dest, :station, :station_id, :kind, :sched, :real, :delay, :track, :track_sched, :cancelled, :src, :final, :o, :d, :seen)
+    if (!$st) $st = $db->prepare('INSERT INTO obs (rec_id, day, train, cat, origin, dest, station, station_id, kind, sched, real, delay, track, track_sched, cancelled, src, final, o, d, seen, note)
+        VALUES (:rec_id, :day, :train, :cat, :origin, :dest, :station, :station_id, :kind, :sched, :real, :delay, :track, :track_sched, :cancelled, :src, :final, :o, :d, :seen, :note)
         ON CONFLICT (rec_id, day, train, station_id, kind) DO UPDATE SET
           cat = COALESCE(excluded.cat, cat), origin = COALESCE(excluded.origin, origin), dest = COALESCE(excluded.dest, dest),
           real = CASE WHEN final = 1 AND excluded.final = 0 THEN real ELSE COALESCE(excluded.real, real) END,
@@ -581,12 +581,19 @@ function obs_put($db, $r) {
           src = CASE WHEN final = 1 AND excluded.final = 0 THEN src ELSE excluded.src END,
           track = COALESCE(excluded.track, track), track_sched = COALESCE(excluded.track_sched, track_sched),
           cancelled = MAX(cancelled, excluded.cancelled), final = MAX(final, excluded.final),
-          o = COALESCE(excluded.o, o), d = COALESCE(excluded.d, d), seen = excluded.seen');
-    $st->execute($r + ['real' => null, 'track' => null, 'track_sched' => null, 'o' => null, 'd' => null, 'origin' => null, 'dest' => null, 'cat' => null]);
+          o = COALESCE(excluded.o, o), d = COALESCE(excluded.d, d), seen = excluded.seen, note = COALESCE(excluded.note, note)');
+    $st->execute($r + ['real' => null, 'track' => null, 'track_sched' => null, 'o' => null, 'd' => null, 'origin' => null, 'dest' => null, 'cat' => null, 'note' => null]);
 }
 function vt_train($o, $n, $d, $ttl = 90) {
     $j = json_decode((string)vt("andamentoTreno/$o/$n/$d", $ttl), true);
     return is_array($j) && !empty($j['fermate']) ? $j : null;
+}
+// Soppressione: totale (tipoTreno ST) o parziale (PP, SI = all'inizio, SF = alla fine), con il testo di ViaggiaTreno se c'è
+function canc_note($t) {
+    $k = $t['tipoTreno'] ?? '';
+    $what = $k === 'ST' ? 'soppresso' : (in_array($k, ['PP', 'SI', 'SF'], true) ? 'soppresso in parte' : 'fermata soppressa');
+    $sub = trim(preg_replace('/\s+/', ' ', strip_tags((string)($t['subTitle'] ?? ''))));
+    return mb_substr($what . ($sub !== '' ? ': ' . $sub : ''), 0, 200);
 }
 // Fermate di un andamento → osservazioni (arrivo e partenza separati)
 function train_rows($recId, $t, $n, $o, $d, $only = null) {
@@ -595,7 +602,8 @@ function train_rows($recId, $t, $n, $o, $d, $only = null) {
     $ended = !empty($fer[$lastIdx]['arrivoReale']);
     foreach ($fer as $i => $f) {
         if ($only && ($f['id'] ?? '') !== $only) continue;
-        $canc = ($f['actualFermataType'] ?? 0) == 3 || (isset($t['provvedimento']) && $t['provvedimento'] == 1);
+        $canc = ($f['actualFermataType'] ?? 0) == 3 || (isset($t['provvedimento']) && $t['provvedimento'] == 1) || ($t['tipoTreno'] ?? '') === 'ST';
+        $note = $canc ? canc_note($t) : null;
         foreach (['arr' => ['arrivo_teorico', 'arrivoReale', 'ritardoArrivo', 'binarioEffettivoArrivoDescrizione', 'binarioProgrammatoArrivoDescrizione'],
                   'dep' => ['partenza_teorica', 'partenzaReale', 'ritardoPartenza', 'binarioEffettivoPartenzaDescrizione', 'binarioProgrammatoPartenzaDescrizione']] as $kind => $k) {
             if (($kind === 'arr' && $i === 0) || ($kind === 'dep' && $i === $lastIdx) || empty($f[$k[0]])) continue;
@@ -605,7 +613,7 @@ function train_rows($recId, $t, $n, $o, $d, $only = null) {
                 'station' => $f['stazione'] ?? '', 'station_id' => $f['id'] ?? '', 'kind' => $kind, 'sched' => $f[$k[0]], 'real' => $real,
                 'delay' => $real ? (int)round(($real - $f[$k[0]]) / 60000) : (isset($f[$k[2]]) && !empty($t['oraUltimoRilevamento']) ? (int)$f[$k[2]] : null),
                 'track' => $f[$k[3]] ?? null, 'track_sched' => $f[$k[4]] ?? null, 'cancelled' => $canc ? 1 : 0,
-                'src' => $real ? 'reale' : 'stima', 'final' => ($real || $canc || $ended || $late) ? 1 : 0, 'o' => $o, 'd' => $d, 'seen' => time()];
+                'src' => $real ? 'reale' : 'stima', 'final' => ($real || $canc || $ended || $late) ? 1 : 0, 'o' => $o, 'd' => $d, 'seen' => time(), 'note' => $note];
         }
     }
     return $rows;
@@ -658,6 +666,7 @@ if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'rec
     $db = rec_db();
     try { $db->exec('ALTER TABLE recs ADD COLUMN created_by TEXT'); } catch (Throwable $e) {}   // colonne aggiunte dopo la 2.1.0
     try { $db->exec('ALTER TABLE recs ADD COLUMN stopped INTEGER'); } catch (Throwable $e) {}
+    try { $db->exec('ALTER TABLE obs ADD COLUMN note TEXT'); } catch (Throwable $e) {}           // nota della soppressione (2.3.0)
     $today = date('Y-m-d');
     if ($a === 'collect') {
         ignore_user_abort(true); @set_time_limit(60);
@@ -678,6 +687,7 @@ if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'rec
     }
     if ($a === 'rec_list') {
         $rows = $db->query('SELECT r.*, (SELECT COUNT(*) FROM obs o WHERE o.rec_id = r.id) AS n, (SELECT COUNT(*) FROM obs o WHERE o.rec_id = r.id AND o.final = 1) AS nfinal,
+            (SELECT CASE WHEN r.kind = 'train' THEN COUNT(DISTINCT o.day) ELSE COUNT(*) END FROM obs o WHERE o.rec_id = r.id AND o.cancelled = 1) AS ncanc,
             (SELECT MAX(seen) FROM obs o WHERE o.rec_id = r.id) AS last_seen FROM recs r ORDER BY r.id DESC')->fetchAll();
         foreach ($rows as &$r) $r['status'] = rec_status($r, $today);
         out(['ok' => true, 'recs' => $rows, 'today' => $today, 'me' => ['name' => $me['name'], 'role' => $me['role']]]);
@@ -720,7 +730,7 @@ if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'rec
         $d = json_decode((string)($_POST['data'] ?? ''), true);
         if (!is_array($d) || ($d['format'] ?? '') !== 'intervia-backup') fail('File di backup non valido (serve un backup di Intervia in formato .json)', 400);
         $known = ['recs' => ['id', 'kind', 'code', 'origin', 'label', 'start', 'end', 'dirs', 'created', 'last_run', 'last_err', 'created_by', 'stopped'],
-                  'obs' => ['rec_id', 'day', 'train', 'cat', 'origin', 'dest', 'station', 'station_id', 'kind', 'sched', 'real', 'delay', 'track', 'track_sched', 'cancelled', 'src', 'final', 'o', 'd', 'seen'],
+                  'obs' => ['rec_id', 'day', 'train', 'cat', 'origin', 'dest', 'station', 'station_id', 'kind', 'sched', 'real', 'delay', 'track', 'track_sched', 'cancelled', 'src', 'final', 'o', 'd', 'seen', 'note'],
                   'cov' => ['rec_id', 'day', 'runs', 'first', 'last', 'maxgap']];
         $added = []; $skip = [];
         $db->beginTransaction();
@@ -765,12 +775,12 @@ if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'rec
         out(['ok' => true]);
     }
     if ($a === 'rec_data') {
-        $q = $db->prepare('SELECT day, train, cat, origin, dest, station, station_id, kind, sched, real, delay, track, track_sched, cancelled, src, final FROM obs WHERE rec_id = ? ORDER BY sched');
+        $q = $db->prepare('SELECT day, train, cat, origin, dest, station, station_id, kind, sched, real, delay, track, track_sched, cancelled, src, final, note FROM obs WHERE rec_id = ? ORDER BY sched');
         $q->execute([$id]);
         $r['status'] = rec_status($r, $today);
         $c = $db->prepare('SELECT day, runs, first, last, maxgap FROM cov WHERE rec_id = ? ORDER BY day'); $c->execute([$id]);
         out(['ok' => true, 'rec' => $r, 'rows' => $q->fetchAll(PDO::FETCH_NUM), 'cov' => $c->fetchAll(),
-             'cols' => ['day', 'train', 'cat', 'origin', 'dest', 'station', 'station_id', 'kind', 'sched', 'real', 'delay', 'track', 'track_sched', 'cancelled', 'src', 'final']]);
+             'cols' => ['day', 'train', 'cat', 'origin', 'dest', 'station', 'station_id', 'kind', 'sched', 'real', 'delay', 'track', 'track_sched', 'cancelled', 'src', 'final', 'note']]);
     }
 }
 
