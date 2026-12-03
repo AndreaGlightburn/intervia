@@ -687,7 +687,7 @@ if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'rec
     }
     if ($a === 'rec_list') {
         $rows = $db->query('SELECT r.*, (SELECT COUNT(*) FROM obs o WHERE o.rec_id = r.id) AS n, (SELECT COUNT(*) FROM obs o WHERE o.rec_id = r.id AND o.final = 1) AS nfinal,
-            (SELECT CASE WHEN r.kind = 'train' THEN COUNT(DISTINCT o.day) ELSE COUNT(*) END FROM obs o WHERE o.rec_id = r.id AND o.cancelled = 1) AS ncanc,
+            (SELECT CASE WHEN r.kind = \'train\' THEN COUNT(DISTINCT o.day) ELSE COUNT(*) END FROM obs o WHERE o.rec_id = r.id AND o.cancelled = 1) AS ncanc,
             (SELECT MAX(seen) FROM obs o WHERE o.rec_id = r.id) AS last_seen FROM recs r ORDER BY r.id DESC')->fetchAll();
         foreach ($rows as &$r) $r['status'] = rec_status($r, $today);
         out(['ok' => true, 'recs' => $rows, 'today' => $today, 'me' => ['name' => $me['name'], 'role' => $me['role']]]);
