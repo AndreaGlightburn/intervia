@@ -2,7 +2,7 @@
 // L'app si scarica sempre dalla rete scavalcando la cache del browser (cache: 'no-store');
 // la copia salvata serve solo senza connessione. I dati dei servizi esterni non passano di qui.
 // Sullo stesso dominio ci sono altre app: si cancellano SOLO le cache 'intervia-*'.
-const VERSION = '3.2.0';
+const VERSION = '3.2.1';
 const CACHE = 'intervia-' + VERSION;
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/intervia-icona.svg', './data/stie-busto.json'];
 self.addEventListener('install', e => {
