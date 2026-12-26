@@ -665,7 +665,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
 
 <script>
 'use strict';
-const APP_VERSION = '3.2.1', APP_DATE = '2026-12-06', APP_AUTHOR = 'Pony10';
+const APP_VERSION = '3.3.0', APP_DATE = '2026-12-26', APP_AUTHOR = 'Pony10';
 const API = 'https://api.transitous.org';
 const PLAN_VERSIONS = ['v5', 'v4', 'v3'];
 let planVer = null;           // versione funzionante, scoperta al primo uso
@@ -3548,28 +3548,96 @@ const hm = ms => ms ? fmtT(new Date(+ms).toISOString()) : '';
 const cancKind = r => !r.cancelled ? '' : /^soppresso in parte/.test(r.note || '') ? 'parziale' : /^fermata soppressa/.test(r.note || '') ? 'fermata' : 'totale';
 const cancTxt = r => ({parziale: 'SOPPRESSO IN PARTE', fermata: 'FERMATA SOPPRESSA', totale: 'SOPPRESSO'})[cancKind(r)] || '';
 const cancDetail = r => (r.note || '').replace(/^[^:]*:\s*/, '');
+// CSV UTF-8 per fogli di calcolo: colonne storiche (compatibili) + colonne dell'osservatorio in fondo (date ISO, ritardo firmato, esito).
+// Le celle di testo che iniziano con = + - @ vengono precedute da un apostrofo (protezione da formule); i numeri restano numeri.
+const CSV_DICT = [['Data', 'giorno (gg/mm/aaaa): stazioni = data italiana dell\u2019orario previsto; treni = giorno di partenza dall\u2019origine'], ['Giorno', 'giorno della settimana'],
+  ['Treno', 'numero commerciale'], ['Categoria', 'categoria dichiarata da ViaggiaTreno'], ['Origine / Destinazione', 'del treno (non la direttrice del viaggiatore)'], ['Stazione / Codice stazione', 'stazione del movimento e codice ViaggiaTreno'],
+  ['Tipo', 'arrivo o partenza'], ['Orario previsto / reale', 'ora italiana hh:mm'], ['Ritardo (min)', 'reale - previsto in minuti, con segno (negativo = anticipo); vuoto = non noto'],
+  ['Soppresso', 'no, SOPPRESSO, SOPPRESSO IN PARTE, FERMATA SOPPRESSA'], ['Fonte del ritardo', 'orario reale, ritardo dichiarato (stima), ultimo dato del tabellone'], ['Definitivo', 'sì = esito consolidato'],
+  ['Nota soppressione', 'testo di ViaggiaTreno'], ['Data ISO', 'AAAA-MM-GG'], ['Previsto ISO / Reale ISO', 'istante in UTC, ISO 8601'], ['Ritardo non negativo (min)', 'max(0, ritardo): quello usato nelle statistiche'],
+  ['Esito', 'C circolato misurato, Uc ritardo non confermato, S soppresso, U ignoto, P provvisorio (vedi Spiegazione delle voci)'], ['Sottotipo soppressione', 'totale, parziale, fermata']];
 function recCsv(rows){
-  const H = ['Data', 'Giorno', 'Treno', 'Categoria', 'Origine', 'Destinazione', 'Stazione', 'Codice stazione', 'Tipo', 'Orario previsto', 'Orario reale', 'Ritardo (min)', 'Binario', 'Binario previsto', 'Soppresso', 'Fonte del ritardo', 'Definitivo', 'Nota soppressione'];
-  const q = v => { v = v == null ? '' : String(v); return /[;\x22\r\n]/.test(v) ? '"' + v.replace(/\x22/g, '""') + '"' : v; };
+  const H = ['Data', 'Giorno', 'Treno', 'Categoria', 'Origine', 'Destinazione', 'Stazione', 'Codice stazione', 'Tipo', 'Orario previsto', 'Orario reale', 'Ritardo (min)', 'Binario', 'Binario previsto', 'Soppresso', 'Fonte del ritardo', 'Definitivo', 'Nota soppressione',
+    'Data ISO', 'Previsto ISO (UTC)', 'Reale ISO (UTC)', 'Ritardo non negativo (min)', 'Esito', 'Sottotipo soppressione'];
+  const q = v => { if (typeof v === 'number') return String(v); v = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[;\x22\r\n]/.test(v) ? '"' + v.replace(/\x22/g, '""') + '"' : v; };
+  const iso = ms => ms ? new Date(+ms).toISOString().replace('.000Z', 'Z') : '';
+  const num = v => v == null || v === '' ? null : +v;
   const lines = rows.map(r => [dmy(r.day), dayLabel(r.day), r.train, r.cat, titleCase(r.origin), titleCase(r.dest), titleCase(r.station), r.station_id, r.kind === 'arr' ? 'arrivo' : 'partenza',
-    hm(r.sched), hm(r.real), r.delay, r.track, r.track_sched, r.cancelled ? cancTxt(r) : 'no', SRC_TXT[r.src] || r.src, r.final ? 'sì' : 'no', cancDetail(r)]);
-  return '﻿' + [H, ...lines].map(l => l.map(q).join(';')).join('\r\n') + '\r\n';
+    hm(r.sched), hm(r.real), num(r.delay), r.track, r.track_sched, r.cancelled ? cancTxt(r) : 'no', SRC_TXT[r.src] || r.src, r.final ? 'sì' : 'no', cancDetail(r),
+    r.day, iso(r.sched), iso(r.real), r.delay == null ? null : Math.max(0, +r.delay), outcome(r), cancKind(r)]);
+  return '\ufeff' + [H, ...lines].map(l => l.map(q).join(';')).join('\r\n') + '\r\n';
 }
-// Statistiche sui passaggi definitivi. Anticipi contati come 0; puntuale = entro 5 minuti.
-function recStats(rows){
-  const fin = rows.filter(r => r.final), canc = fin.filter(r => r.cancelled);
-  const ok = fin.filter(r => !r.cancelled && r.delay != null);
-  const d = ok.map(r => Math.max(0, r.delay)).sort((a, b) => a - b), n = d.length;
-  const pct = p => n ? d[Math.min(n - 1, Math.ceil(p * n) - 1)] : null;          // percentile "nearest rank"
-  const maxRow = ok.reduce((m, r) => !m || r.delay > m.delay ? r : m, null);
-  return {total: fin.length, open: rows.length - fin.length, cancelled: canc.length, measured: n,
-    punctual: n ? d.filter(x => x <= 5).length / n : null, over15: d.filter(x => x > 15).length,
-    mean: n ? d.reduce((a, b) => a + b, 0) / n : null, median: n ? (n % 2 ? d[(n - 1) / 2] : (d[n / 2 - 1] + d[n / 2]) / 2) : null,
-    p90: pct(0.9), max: maxRow ? Math.max(0, maxRow.delay) : null, maxRow};
+/* ---------- Motore KPI dell'osservatorio (unico punto di calcolo per PDF, Excel, CSV e app) ----------
+   Definizioni vincolanti: vedi SPEC.md, sezione 3. Universo = MOVIMENTI (arrivi e partenze sono movimenti distinti).
+   C  = circolati con ritardo finale valido (orario reale letto, o ritardo finale dichiarato da ViaggiaTreno)
+   Uc = circolati con ritardo non confermato (solo l'ultima previsione del tabellone)
+   S  = soppressi confermati per quel movimento (treno intero, in parte con effetto sulla fermata, fermata soppressa)
+   U  = definitivi senza esito accertato (né orario reale né soppressione)
+   N  = C + S (esiti classificabili). A (attesi da orario indipendente) non è disponibile con la fonte attuale. */
+const KPI_VERSION = '1.0';
+const KPI_THRESHOLDS = [1, 3, 5, 10, 15, 30, 60];
+const SAMPLE_MIN = 5;      // sotto: campione insufficiente (non classificato)
+const SAMPLE_GOOD = 20;    // da 5 a 19: indicazione preliminare; da 20: più informativo (non una garanzia statistica)
+const romeHM = ms => { const p = new Intl.DateTimeFormat('it-IT', {timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).formatToParts(new Date(+ms)); return +p.find(x => x.type === 'hour').value * 60 + +p.find(x => x.type === 'minute').value; };
+const romeDate = ms => new Date(+ms).toLocaleDateString('en-CA', {timeZone: TZ});
+// Esito di un movimento: 'C', 'Uc', 'S', 'U' (definitivi) o 'P' (provvisorio, non ancora consolidato)
+function outcome(r){
+  if (!r.final) return 'P';
+  if (r.cancelled) return 'S';
+  if (r.delay == null) return 'U';
+  return r.src === 'tabellone' ? 'Uc' : 'C';
 }
+// Pulizia prima di ogni calcolo: un movimento = (treno, stazione, tipo, orario previsto). Fino all'api 2.3.0 un treno partito
+// dall'origine prima di mezzanotte e passato dopo poteva comparire due volte (col giorno di partenza del treno e con quello del passaggio).
+// Si tiene la riga migliore (definitiva, poi orario reale) e, per le stazioni, il giorno è quello civile dell'orario previsto (Europe/Rome).
+function recNormalize(rec, rows){
+  const rank = r => (r.final ? 4 : 0) + (r.cancelled ? 2 : 0) + (r.src === 'reale' ? 2 : r.src === 'stima' ? 1 : 0);
+  const best = new Map(); let dup = 0;
+  for (const r0 of rows){
+    const r = {...r0};
+    if (rec.kind !== 'train' && r.sched) r.day = romeDate(r.sched);
+    const k = [r.train, r.station_id, r.kind, r.sched || r.day].join('|');
+    const o = best.get(k);
+    if (o){ dup++; if (rank(r) > rank(o)) best.set(k, r); } else best.set(k, r);
+  }
+  const out = [...best.values()].filter(r => (!rec.start || r.day >= rec.start) && (!rec.end || r.day <= rec.end));
+  out.dupRemoved = dup; out.outOfPeriod = best.size - out.length;
+  return out;
+}
+const nrank = (sorted, p) => sorted.length ? sorted[Math.min(sorted.length, Math.max(1, Math.ceil(p * sorted.length))) - 1] : null;   // nearest rank, base 1
+const ratio = (num, den) => den > 0 ? num / den : null;                  // null = N/D (mai 0% o 100% inventati)
+function kpiEngine(rows, opt = {}){
+  const t = opt.thr ?? 5, by = {C: [], Uc: [], S: [], U: [], P: []};
+  for (const r of rows) by[outcome(r)].push(r);
+  const C = by.C.length, S = by.S.length, N = C + S;
+  const d = by.C.map(r => Math.max(0, r.delay)).sort((a, b) => a - b);
+  const P = th => d.filter(x => x <= th).length, Lc = th => d.filter(x => x > th).length;
+  const maxRow = by.C.reduce((m, r) => !m || r.delay > m.delay ? r : m, null);
+  const sum = d.reduce((a, b) => a + b, 0);
+  return {
+    C, Uc: by.Uc.length, S, U: by.U.length, N, P: P(t), L: Lc(t), pending: by.P.length, definitive: C + by.Uc.length + S + by.U.length, thr: t,
+    declared: by.C.filter(r => r.src === 'stima').length,                                  // C con ritardo dichiarato, senza orario reale letto
+    early: by.C.filter(r => r.kind === 'dep' && r.delay < 0).length,                       // partenze in anticipo confermate
+    punctTrad: ratio(P(t), C), punctEff: ratio(P(t), N), suppr: ratio(S, N), lateN: ratio(Lc(t), N), circ: ratio(C, N),
+    grave: ratio(Lc(15), C), avail: ratio(C + by.Uc.length, C + by.Uc.length + S),
+    over: Object.fromEntries([5, 15, 30, 60].map(x => [x, Lc(x)])),
+    mean: C ? sum / C : null, median: C ? (C % 2 ? d[(C - 1) / 2] : (d[C / 2 - 1] + d[C / 2]) / 2) : null,
+    p90: nrank(d, .9), p95: nrank(d, .95), p99: nrank(d, .99), max: maxRow ? Math.max(0, maxRow.delay) : null, maxRow, minutes: sum,
+    sample: N < SAMPLE_MIN ? 'insufficiente' : N < SAMPLE_GOOD ? 'preliminare' : 'informativo',
+    // compatibilità con i report precedenti
+    total: C + by.Uc.length + S + by.U.length, open: by.P.length, cancelled: S, measured: C, punctual: ratio(P(t), C), over15: Lc(15)
+  };
+}
+const recStats = rows => kpiEngine(rows);
+const OUTCOME_TXT = {C: 'C - circolato, ritardo misurato', Uc: 'Uc - ritardo non confermato', S: 'S - soppresso', U: 'U - esito ignoto', P: 'provvisorio'};
+// Fasce orarie sull'orario previsto, intervalli semichiusi [inizio, fine) in ora italiana; "notte" = 21:00-06:00
+const TIME_BANDS = [['06-09', 360, 540], ['07-09', 420, 540], ['12-14', 720, 840], ['17-20', 1020, 1200], ['notte 21-06', 1260, 360]];
+const inBand = (min, [, a, b]) => a < b ? min >= a && min < b : min >= a || min < b;
+const fpctN = v => v == null ? 'N/D' : (v * 100).toFixed(1).replace('.', ',') + '%';
+const fnd = (num, den) => den ? `${fpctN(num / den)} (${num}/${den})` : 'N/D (0/0)';
 const DELAY_BINS = [['anticipo o in orario', -1e9, 0], ['1-5 min', 1, 5], ['6-10 min', 6, 10], ['11-15 min', 11, 15], ['16-30 min', 16, 30], ['31-60 min', 31, 60], ['oltre 60 min', 61, 1e9]];
 function delayHistogram(rows){
-  const ok = rows.filter(r => r.final && !r.cancelled && r.delay != null);
+  const ok = rows.filter(r => outcome(r) === 'C');
   return DELAY_BINS.map(([lab, a, b]) => [lab, ok.filter(r => r.delay >= a && r.delay <= b).length]);
 }
 function groupBy(rows, key){ const m = new Map(); for (const r of rows){ const k = key(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; }
@@ -3610,6 +3678,69 @@ function barChart({labels, values, colors, unit = '', w = 900, h = 340, max, not
   labels.forEach((lab, i) => { if (i % every) return; g.save(); g.translate(L + i * bw + bw / 2, h - B + 8); g.rotate(n > 8 ? -Math.PI / 4 : 0); g.textAlign = n > 8 ? 'right' : 'center'; g.textBaseline = 'top'; g.fillText(lab, 0, 0); g.restore(); });
   return c.toDataURL('image/png');
 }
+// Barra al 100%: composizione degli esiti (verde puntuali, ambra ritardo, rosso soppressi), con etichette scritte (non solo colori)
+function stackBar(parts, tot, w = 900, h = 110){
+  const [c, g] = chartCanvas(w, h), L = 10, R = 10, T = 14, BH = 44;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); let x = L;
+  g.font = 'bold 15px sans-serif'; g.textBaseline = 'middle';
+  for (const [n, col, lab] of parts){
+    const bw = tot ? (w - L - R) * n / tot : 0; if (!bw) continue;
+    g.fillStyle = col; g.fillRect(x, T, bw, BH);
+    const txt = `${lab} ${(n / tot * 100).toFixed(1).replace('.', ',')}%`;
+    g.fillStyle = '#fff'; g.textAlign = 'center'; if (g.measureText(txt).width < bw - 8) g.fillText(txt, x + bw / 2, T + BH / 2);
+    else { g.fillStyle = '#111'; g.textAlign = 'left'; g.font = '13px sans-serif'; g.fillText(txt, Math.min(x, w - 200), T + BH + 22); g.font = 'bold 15px sans-serif'; }
+    x += bw;
+  }
+  return c.toDataURL('image/png');
+}
+// Spiegazione delle voci: la stessa nel PDF e nel foglio Excel "Legenda"
+const GLOSSARY = [
+  ['Movimento', 'Un arrivo o una partenza di un treno in una stazione. Un treno che ferma in stazione fa due movimenti (arrivo e partenza): nei report di stazione si contano movimenti, non treni.'],
+  ['Movimenti definitivi', 'Movimenti con esito consolidato: orario reale letto, soppressione confermata, oppure 6 ore passate senza altri dati.'],
+  ['Provvisori', 'Movimenti recenti ancora in attesa dell\u2019orario reale. Non entrano in nessun calcolo finché non diventano definitivi.'],
+  ['C - circolati con ritardo misurato', 'Treni circolati con ritardo finale valido: orario reale letto da ViaggiaTreno, oppure ritardo finale dichiarato dal treno ("di cui con ritardo dichiarato").'],
+  ['Uc - ritardo non confermato', 'Treni circolati di cui resta solo l\u2019ultima previsione del tabellone, senza orario reale: non sono usati per la puntualità perché una previsione non è un orario reale.'],
+  ['U - esito ignoto', 'Movimenti definitivi senza orario reale né soppressione: non si sa se il treno sia passato. Non sono contati come soppressi né come puntuali.'],
+  ['S - soppressi', 'Movimenti soppressi confermati in quella stazione: treno soppresso per intero, soppresso in parte del percorso con effetto sulla fermata, o fermata soppressa.'],
+  ['N - esiti classificabili', 'C + S: i movimenti di cui si sa se sono stati puntuali, in ritardo o soppressi. Puntuali + in ritardo + soppressi = 100% di N.'],
+  ['A - movimenti attesi', 'Movimenti previsti da un orario ufficiale indipendente. Non disponibili con la fonte attuale: per questo i report non parlano di "tutti i treni programmati".'],
+  ['Soglia di puntualità', 'Puntuale = ritardo minore o uguale a 5 minuti (5 min 0 s è puntuale, 6 min no). "Oltre 15" = più di 15 minuti.'],
+  ['Puntualità tradizionale', 'Puntuali / C: quota di treni puntuali fra quelli circolati con ritardo misurato. È l\u2019indice più comune, ma ignora i soppressi.'],
+  ['Puntualità effettiva', 'Puntuali / N: quota di puntuali contando anche i soppressi come non puntuali. Dice quante volte il viaggiatore ha avuto il treno in orario.'],
+  ['In ritardo oltre la soglia, su N', 'Movimenti circolati con più di 5 minuti di ritardo, divisi per N.'],
+  ['Soppressi su N', 'S / N: quota di soppressioni sugli esiti classificabili.'],
+  ['Ritardi gravi', 'Circolati con più di 15 minuti di ritardo, divisi per C.'],
+  ['Ritardo', 'Orario reale meno orario previsto. Gli anticipi sono conservati nei dati grezzi (valore negativo) ma nelle statistiche valgono 0.'],
+  ['Ritardo medio', 'Media dei ritardi dei circolati (C), anticipi contati come 0.'],
+  ['Ritardo mediano', 'Il valore centrale: metà dei treni ha un ritardo uguale o minore.'],
+  ['Percentili 90 / 95 / 99', '9 treni su 10 (19 su 20, 99 su 100) hanno un ritardo uguale o minore. Metodo "nearest rank": valori ordinati, posizione = arrotondamento per eccesso di p × n.'],
+  ['Ritardo massimo', 'Il ritardo più alto registrato, con treno e giorno.'],
+  ['Oltre 30 / oltre 60 min', 'Numero di circolati con più di 30 e più di 60 minuti di ritardo.'],
+  ['Minuti di ritardo', 'Somma dei minuti di ritardo dei movimenti circolati. Non sono i minuti persi dai passeggeri (non si sa quante persone erano a bordo).'],
+  ['Partenze in anticipo', 'Partenze avvenute prima dell\u2019orario previsto secondo ViaggiaTreno: possono essere un disservizio o un errore della fonte.'],
+  ['Campione', 'Insufficiente: meno di 5 esiti classificabili (non classificato). Preliminare: da 5 a 19. Informativo: 20 o più (più affidabile, non una garanzia statistica).'],
+  ['N/D', 'Non calcolabile: il denominatore è zero. Non vuol dire 0% né 100%.'],
+  ['(12/40)', 'Fra parentesi: numeratore / denominatore della percentuale, in numeri interi.'],
+  ['SOPPRESSO', 'Treno soppresso per intero (rosso scuro).'],
+  ['SOPPRESSO IN PARTE', 'Treno soppresso solo in una parte del percorso, con effetto su questa fermata (arancio scuro). Il dettaglio è il testo di ViaggiaTreno.'],
+  ['FERMATA SOPPRESSA', 'Il treno ha circolato ma non ha servito questa fermata (arancio scuro).'],
+  ['S / SP nei grafici', 'S = treno soppresso quel giorno; SP = soppresso in parte del percorso. Nei grafici di stazione "3S" = 3 movimenti soppressi quel giorno.'],
+  ['Fonte del ritardo', 'Orario reale: letto dall\u2019andamento del treno. Ritardo dichiarato: ritardo finale indicato da ViaggiaTreno senza orario reale. Tabellone: ultima previsione del tabellone (Uc).'],
+  ['Fasce orarie', 'Basate sull\u2019orario previsto in ora italiana, inizio incluso e fine esclusa: 06-09, 07-09, 12-14, 17-20, notte 21-06.'],
+  ['Copertura della raccolta', 'Regolare: mai più di 40 minuti fra due letture del server. Con interruzioni: almeno un buco più lungo (alcuni treni possono mancare). Assente: nessuna lettura. n.d.: giorni raccolti prima dell\u2019api 2.2.'],
+  ['Ritardo cronico (!)', 'Treno con almeno 10 corse misurate e almeno metà oltre 5 minuti di ritardo.'],
+  ['Asterisco (*)', 'Treno con meno di 5 esiti classificabili: valori poco indicativi, in grigio.'],
+  ['Giorno', 'Stazioni: data italiana dell\u2019orario previsto in quella stazione. Treni: giorno di partenza del treno dall\u2019origine.'],
+  ['Colori dei ritardi', 'Verde entro 5 minuti, arancione da 6 a 15, rosso oltre 15. Grigio: dato assente o campione insufficiente.']
+];
+const METHOD_NOTES = [
+  'Fonte: ViaggiaTreno, servizio non ufficiale di RFI/Trenitalia, letto dal server Intervia ogni 10 minuti. Report di elaborazione indipendente, non certificato e senza valore ufficiale.',
+  'Un movimento diventa definitivo quando si legge l\u2019orario reale dall\u2019andamento del treno, quando la soppressione è confermata, o dopo 6 ore senza altri dati.',
+  'Prima di ogni calcolo si tolgono i doppioni dello stesso movimento (stesso treno, stazione, tipo e orario previsto) e i movimenti fuori dal periodo.',
+  'Nessuna causa viene attribuita: un ritardo o una soppressione possono dipendere da guasti, scioperi, lavori, meteo o altro, che questi dati non dicono.',
+  'Le percentuali di gruppi diversi si ottengono sommando numeratori e denominatori, mai facendo la media delle percentuali.',
+  'Differenze rispetto ai report fino alla versione 3.2.1: i movimenti con solo la previsione del tabellone ora sono "Uc" (non più nella puntualità); compaiono la puntualità effettiva, i percentili 95 e 99 e le fasce orarie; il PDF è molto più leggero.'
+];
 function hbarChart({labels, values, unit = ' min', w = 900, rowH = 22}){
   const h = 20 + labels.length * rowH, [c, g] = chartCanvas(w, h), L = 260, R = 60;
   const top = Math.max(...values.filter(v => v != null), 1);
@@ -3641,9 +3772,9 @@ async function pdfLib(){
   return window.jspdf.jsPDF;
 }
 // I caratteri standard del PDF non hanno frecce e apici: si sostituiscono
-const pt = s => String(s ?? '').replace(/→/g, '-').replace(/′/g, "'").replace(/≈/g, '~').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[^\x20-\xFF]/g, '');
-const fmin = v => v == null ? 'n.d.' : (Math.round(v * 10) / 10).toString().replace('.', ',') + ' min';
-const fpct = v => v == null ? 'n.d.' : Math.round(v * 100) + '%';
+const pt = s => String(s ?? '').replace(/→/g, '-').replace(/[′‘’]/g, "'").replace(/[“”]/g, '"').replace(/×/g, 'x').replace(/≈/g, '~').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/[^\x20-\xFF]/g, '');
+const fmin = v => v == null ? 'N/D' : (Math.round(v * 10) / 10).toString().replace('.', ',') + ' min';
+const fpct = v => v == null ? 'N/D' : Math.round(v * 100) + '%';
 async function recPdf(rec, rows){
   const JsPDF = await pdfLib();
   const doc = new JsPDF({unit: 'mm', format: 'a4'}), W = 210, M = 14;
@@ -3652,7 +3783,7 @@ async function recPdf(rec, rows){
   // need = spazio (mm) per ciò che segue il titolo: se non ci sta, titolo e contenuto vanno insieme alla pagina dopo
   const head = (t, size = 13, need = 30) => { if (y + 8 + need > 285) { doc.addPage(); y = 16; } doc.setFont('helvetica', 'bold'); doc.setFontSize(size); doc.text(pt(t), M, y); y += size * 0.45 + 2; doc.setFont('helvetica', 'normal'); };
   const para = (t, size = 9.5) => { doc.setFontSize(size); const l = doc.splitTextToSize(pt(t), W - 2 * M); if (y + l.length * 4.2 > 285){ doc.addPage(); y = 16; } doc.text(l, M, y); y += l.length * 4.2 + 1.5; };
-  const img = (url, wpx, hpx) => { const w = W - 2 * M, h = w * hpx / wpx; if (y + h > 285){ doc.addPage(); y = 16; } doc.addImage(url, 'PNG', M, y, w, h); y += h + 4; };
+  const img = (url, wpx, hpx) => { const w = W - 2 * M, h = w * hpx / wpx; if (y + h > 285){ doc.addPage(); y = 16; } doc.addImage(url, 'PNG', M, y, w, h, undefined, 'FAST'); /* compresso: prima i grafici erano salvati senza compressione (PDF da ~28 MB) */ y += h + 4; };
   const table = (headRow, body, opts = {}) => { doc.autoTable({startY: y, head: [headRow.map(pt)], body: body.map(r => r.map(pt)), margin: {left: M, right: M}, styles: {fontSize: 8.5, cellPadding: 1.4}, headStyles: {fillColor: [11, 37, 69]}, alternateRowStyles: {fillColor: [244, 246, 249]}, ...opts}); y = doc.lastAutoTable.finalY + 6; };
   const status = rec.status === 'completata' ? 'periodo concluso' : 'dati parziali: registrazione ' + (rec.status === 'attesa' ? 'non ancora iniziata' : 'in corso');
   doc.setFontSize(18); doc.setFont('helvetica', 'bold'); doc.text('Report ritardi', M, y); y += 8;
@@ -3705,19 +3836,72 @@ async function recPdf(rec, rows){
       titleCase(r.kind === 'arr' ? r.origin : r.dest), cancTxt(r), cancDetail(r)]), {styles: {fontSize: 7.5, cellPadding: 1}, columnStyles: {5: {cellWidth: 26}, 6: {cellWidth: 48}}, didParseCell: cancCell(5)});
     if (cx.length > list.length) para(`…e altri ${cx.length - list.length}: l'elenco completo è nel file Excel, foglio "Soppressi".`, 8);
   };
-  const smallSample = s => s.measured < 20 ? para(`Attenzione: solo ${s.measured} passaggi con ritardo misurato. Con un campione così piccolo le percentuali possono cambiare molto: usale con cautela.`) : null;
+  const smallSample = k => k.N < SAMPLE_GOOD ? para(`Attenzione: solo ${k.N} esiti classificabili (campione ${k.sample}). Con un campione così piccolo le percentuali possono cambiare molto: usale come indicazione, non come misura.`) : null;
+  // Cruscotto "Qualità del servizio": KPI tradizionali ed effettivi affiancati, ogni percentuale con numeratore/denominatore
+  const qualitySection = (cols, K, universe = 'movimenti (ogni arrivo e ogni partenza conta una volta)') => {
+    head('Qualità del servizio', 13, 70);
+    para(`Universo: ${universe}. Soglia di puntualità: entro ${K[0].thr} minuti. Le percentuali sono calcolate su numeri interi, indicati fra parentesi; N/D = non calcolabile (denominatore zero).`);
+    const mx = k => k.maxRow ? `${fmin(k.max)} (${station ? 'treno ' + k.maxRow.train + ', ' : ''}${dmy(k.maxRow.day)})` : 'N/D';
+    const R = [
+      ['Movimenti definitivi', k => k.definitive], ['Circolati con ritardo misurato (C)', k => k.C], ['   di cui con ritardo dichiarato, senza orario reale', k => k.declared],
+      ['Circolati, ritardo non confermato (Uc)', k => k.Uc], ['Esito ignoto (U)', k => k.U], ['Soppressi (S)', k => k.S], ['Esiti classificabili (N = C + S)', k => k.N],
+      ['Puntualità tradizionale (sui circolati)', k => fnd(k.P, k.C)], ['Puntualità effettiva (soppressi inclusi)', k => fnd(k.P, k.N)],
+      ['In ritardo oltre la soglia, su N', k => fnd(k.L, k.N)], ['Soppressi su N', k => fnd(k.S, k.N)], ['Ritardi gravi oltre 15 min, sui circolati', k => fnd(k.over[15], k.C)],
+      ['Ritardo medio / mediano', k => `${fmin(k.mean)} / ${fmin(k.median)}`], ['Percentili 90 / 95 / 99', k => [k.p90, k.p95, k.p99].map(fmin).join(' / ')], ['Ritardo massimo', mx],
+      ['Oltre 30 / oltre 60 min', k => `${k.over[30]} / ${k.over[60]}`], ['Minuti di ritardo, somma sui circolati', k => k.minutes], ['Partenze in anticipo confermate', k => k.early],
+      ['Campione', k => k.sample]];
+    table(['Voce', ...cols.map(c => c[0])], R.map(([lab, f]) => [lab, ...K.map(f)]), {styles: {fontSize: 8.2, cellPadding: 1.2}, columnStyles: {0: {fontStyle: 'bold', cellWidth: 70}},
+      didParseCell: d => { if (d.section === 'body' && d.column.index > 0){ const lab = R[d.row.index][0];
+        if (/Soppressi/.test(lab) && K[d.column.index - 1].S){ d.cell.styles.textColor = [153, 27, 27]; d.cell.styles.fontStyle = 'bold'; }
+        if (/effettiva/.test(lab)) d.cell.styles.fontStyle = 'bold'; } }});
+    const k = K[0];
+    if (k.N){
+      head('Composizione degli esiti classificabili (N)', 11, 26);
+      img(stackBar([[k.P, '#16A34A', 'puntuali'], [k.L, '#F59E0B', 'in ritardo'], [k.S, '#991B1B', 'soppressi']], k.N), 900, 110);
+      para(`Puntuali ${fnd(k.P, k.N)} + in ritardo ${fnd(k.L, k.N)} + soppressi ${fnd(k.S, k.N)} = 100% di N. Fuori da N: ${k.Uc} circolati con ritardo non confermato e ${k.U} con esito ignoto.`, 8.5);
+    }
+    if (k.pending) para(`${k.pending} movimenti recenti sono ancora provvisori (in attesa dell'orario reale) e non sono conteggiati.`);
+    if (rec.norm && (rec.norm.dup || rec.norm.out)) para(`Pulizia dei dati: tolti ${rec.norm.dup} doppioni dello stesso movimento (treni passati dopo mezzanotte registrati due volte, difetto corretto nell'api 2.3.1) e ${rec.norm.out} movimenti con data fuori dal periodo impostato.`, 8.5);
+    para('Movimenti attesi (A): non disponibili, perché Intervia non acquisisce un orario ufficiale indipendente; i denominatori sono quindi "movimenti rilevati con esito noto", non "tutti i treni programmati". Un treno soppresso che sparisce dal tabellone senza lasciare traccia non può essere contato.', 8.5);
+  };
+  // Fasce orarie sull'orario previsto (intervalli [inizio, fine)), confrontate con la giornata intera
+  const bandSection = rs => {
+    const all = kpiEngine(rs), B = TIME_BANDS.map(b => [b[0], kpiEngine(rs.filter(r => r.sched && inBand(romeHM(r.sched), b)))]);
+    head('Fasce orarie (orario previsto)', 13, 50);
+    table(['Fascia', 'N', 'Punt. trad.', 'Punt. eff.', 'Soppressi su N', 'Oltre 15 su C', 'p90', 'Campione'], [...B, ['giornata intera', all]].map(([lab, k]) => [lab, k.N, fnd(k.P, k.C), fnd(k.P, k.N), fnd(k.S, k.N), fnd(k.over[15], k.C), fmin(k.p90), k.sample]),
+      {styles: {fontSize: 7.8, cellPadding: 1.1}, didParseCell: d => { if (d.section === 'body' && d.row.index === B.length){ d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [226, 232, 240]; }
+        const k = (B[d.row.index] || [])[1]; if (d.section === 'body' && k && k.N < SAMPLE_MIN) { d.cell.styles.textColor = [120, 120, 120]; d.cell.styles.fontStyle = 'italic'; } }});
+    para('Fasce: 06-09 e 07-09 = punta del mattino, 12-14, 17-20 = punta della sera, notte = 21-06. 07:00 è incluso, 09:00 escluso. Le fasce 06-09 e 07-09 si sovrappongono: non vanno sommate.', 8);
+  };
+  // Mappa di calore: ora del giorno × giorno della settimana, puntualità effettiva con N in ogni cella
+  const heatSection = rs => {
+    const WDS = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'], wd = r => (new Date(r.day + 'T12:00:00Z').getUTCDay() + 6) % 7;
+    const hours = [...new Set(rs.filter(r => r.sched).map(r => Math.floor(romeHM(r.sched) / 60)))].sort((a, b) => a - b);
+    if (hours.length < 2) return;
+    const cell = {}; for (const r of rs){ if (!r.sched) continue; const k = Math.floor(romeHM(r.sched) / 60) + '|' + wd(r); (cell[k] ||= []).push(r); }
+    const K = Object.fromEntries(Object.entries(cell).map(([k, v]) => [k, kpiEngine(v)]));
+    head('Puntualità effettiva per ora e giorno della settimana', 13, 40);
+    table(['Ora', ...WDS], hours.map(h => [String(h).padStart(2, '0') + ':00', ...WDS.map((_, i) => { const k = K[h + '|' + i]; return !k || !k.N ? 'N/D' : `${Math.round(k.punctEff * 100)}% (${k.N})`; })]),
+      {styles: {fontSize: 7, cellPadding: 0.8, halign: 'center'}, columnStyles: {0: {halign: 'left', fontStyle: 'bold'}}, didParseCell: d => {
+        if (d.section !== 'body' || !d.column.index) return; const k = K[hours[d.row.index] + '|' + (d.column.index - 1)];
+        if (!k || !k.N){ d.cell.styles.textColor = [150, 150, 150]; return; }
+        if (k.N < SAMPLE_MIN){ d.cell.styles.textColor = [120, 120, 120]; d.cell.styles.fontStyle = 'italic'; return; }
+        d.cell.styles.fillColor = k.punctEff >= .9 ? [220, 252, 231] : k.punctEff >= .75 ? [254, 243, 199] : [254, 226, 226]; }});
+    para(`In ogni cella: puntualità effettiva e, fra parentesi, il numero di esiti classificabili. Verde da 90%, giallo 75-89%, rosa sotto 75%; in corsivo grigio le celle con meno di ${SAMPLE_MIN} esiti (non classificate); N/D = nessun dato.`, 8);
+  };
+  // Spiegazione di tutte le voci del report, e metodo
+  const glossary = () => {
+    doc.addPage(); y = 16;
+    head('Spiegazione delle voci', 14, 20);
+    table(['Voce', 'Significato'], GLOSSARY.map(([a, b]) => [a, b]), {styles: {fontSize: 7.8, cellPadding: 1.2}, columnStyles: {0: {cellWidth: 52, fontStyle: 'bold'}}});
+    head('Metodo e limiti', 13, 20);
+    METHOD_NOTES.forEach(t => para('- ' + t, 8.5));
+  };
   if (station){
     const dirs = [['Totale', fin]];
     if (rec.dirs !== 'dep' && rec.dirs !== 'arr') dirs.push(['Partenze', fin.filter(r => r.kind === 'dep')], ['Arrivi', fin.filter(r => r.kind === 'arr')]);
     const S = dirs.map(([, rs]) => recStats(rs));
-    head('Riepilogo');
-    const mx = s => s.maxRow ? `${fmin(s.max)} (treno ${s.maxRow.train}, ${dmy(s.maxRow.day)})` : 'n.d.';
-    table(['', ...dirs.map(d => d[0])], [
-      ['Passaggi con dato definitivo', ...S.map(s => s.total)], ['Soppressi', ...S.map(s => `${s.cancelled} (${s.total ? Math.round(s.cancelled / s.total * 100) : 0}%)`)],
-      ['Puntuali (entro 5 min)', ...S.map(s => fpct(s.punctual))], ['Ritardo medio', ...S.map(s => fmin(s.mean))], ['Ritardo mediano', ...S.map(s => fmin(s.median))],
-      ['9 treni su 10 entro', ...S.map(s => fmin(s.p90))], ['Oltre 15 minuti', ...S.map(s => s.over15)], ['Ritardo massimo', ...S.map(mx)]],
-      {columnStyles: {0: {fontStyle: 'bold', cellWidth: 55}}, didParseCell: d => { if (d.section === 'body' && d.row.index === 1 && d.column.index > 0 && S[d.column.index - 1]?.cancelled){ d.cell.styles.textColor = [153, 27, 27]; d.cell.styles.fontStyle = 'bold'; } }});
-    if (rows.length > fin.length) para(`${rows.length - fin.length} passaggi recenti non hanno ancora il dato definitivo e non sono conteggiati.`);
+    qualitySection(dirs, S);
     smallSample(S[0]);
     para(covText()); covTable();
     cancSection(fin.filter(r => r.cancelled), fin.length);
@@ -3727,36 +3911,39 @@ async function recPdf(rec, rows){
       head('Ritardo medio per giorno', 13, 71);
       img(barChart({labels: ds.map(([d]) => dmy(d).slice(0, 5)), values: ds.map(([, s]) => s.mean), colors: ds.map(([, s]) => DELAY_COLOR(s.mean)), unit: "'", notes: ds.map(([, s]) => s.cancelled ? s.cancelled + 'S' : '')}), 900, 340);
       para('Colore: verde entro 5 min, arancione 6-15, rosso oltre 15. "S" = numero di treni soppressi quel giorno.', 8);
-      head('Treni puntuali per giorno (%)', 13, 71);
-      img(barChart({labels: ds.map(([d]) => dmy(d).slice(0, 5)), values: ds.map(([, s]) => s.punctual == null ? null : s.punctual * 100), colors: ds.map(([, s]) => s.punctual == null ? '#CBD5E1' : s.punctual >= .9 ? '#16A34A' : s.punctual >= .75 ? '#F59E0B' : '#DC2626'), unit: '%', max: 100}), 900, 340);
+      head('Puntualità effettiva per giorno (%, soppressi inclusi)', 13, 71);
+      img(barChart({labels: ds.map(([d]) => dmy(d).slice(0, 5)), values: ds.map(([, s]) => s.punctEff == null ? null : s.punctEff * 100), colors: ds.map(([, s]) => s.punctEff == null ? '#CBD5E1' : s.punctEff >= .9 ? '#16A34A' : s.punctEff >= .75 ? '#F59E0B' : '#DC2626'), unit: '%', max: 100}), 900, 340);
     }
     head('Distribuzione dei ritardi', 13, 63);
     const hist = delayHistogram(fin);
     img(barChart({labels: hist.map(h => h[0]), values: hist.map(h => h[1]), colors: ['#16A34A', '#16A34A', '#F59E0B', '#F59E0B', '#DC2626', '#DC2626', '#991B1B'], h: 300}), 900, 300);
-    const hours = [...groupBy(fin.filter(r => !r.cancelled && r.delay != null), r => +hm(r.sched).slice(0, 2))].sort((a, b) => a[0] - b[0]);
+    bandSection(fin);
+    const hours = [...groupBy(fin.filter(r => outcome(r) === 'C'), r => +hm(r.sched).slice(0, 2))].sort((a, b) => a[0] - b[0]);
     if (hours.length > 1){
       head('Ritardo medio per fascia oraria (orario previsto)', 13, 63);
       const hs = hours.map(([hh, rs]) => [hh, recStats(rs).mean]);
       img(barChart({labels: hs.map(([hh]) => String(hh).padStart(2, '0') + ':00'), values: hs.map(x => x[1]), colors: hs.map(x => DELAY_COLOR(x[1])), unit: "'", h: 300}), 900, 300);
     }
+    heatSection(fin);
     if (days.length >= 14){
       const WD = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
       const wd = [...groupBy(fin, r => new Date(r.day + 'T12:00:00Z').getUTCDay())].sort((a, b) => ((a[0] + 6) % 7) - ((b[0] + 6) % 7));
       head('Ritardo medio per giorno della settimana', 13, 59);
       img(barChart({labels: wd.map(([d]) => WD[d]), values: wd.map(([, rs]) => recStats(rs).mean), colors: wd.map(([, rs]) => DELAY_COLOR(recStats(rs).mean)), unit: "'", h: 280}), 900, 280);
     }
-    head('Per treno (dal più in ritardo)');
+    head('Per treno (dal meno affidabile)');
     const per = [...groupBy(fin, r => r.train + '|' + r.kind)].map(([, rs]) => {
-      const s = recStats(rs), r0 = rs[rs.length - 1];
+      const k = kpiEngine(rs), r0 = rs[rs.length - 1];
       const times = [...groupBy(rs, r => hm(r.sched))].sort((a, b) => b[1].length - a[1].length);
-      const few = s.measured < MIN_N;
-      return [r0.cat + ' ' + r0.train + (few ? ' *' : ''), r0.kind === 'arr' ? 'arr. da ' + titleCase(r0.origin || '') : 'part. per ' + titleCase(r0.dest || ''), times[0] ? times[0][0] : '', s.total, fpct(s.punctual), fmin(s.mean), fmin(s.max), s.cancelled, few ? -2 : s.mean ?? -1];
-    }).sort((a, b) => b[8] - a[8]);
-    table(['Treno', 'Tipo', 'Ora', 'Pass.', 'Puntuali', 'Medio', 'Max', 'Soppr.'], per.map(r => r.slice(0, 8)), {columnStyles: {1: {cellWidth: 52}},
-      didParseCell: d => { if (d.section !== 'body' || !per[d.row.index]) return;
-        if (per[d.row.index][8] === -2){ d.cell.styles.textColor = [120, 120, 120]; d.cell.styles.fontStyle = 'italic'; }
-        if (d.column.index === 7 && per[d.row.index][7] > 0){ d.cell.styles.fillColor = [153, 27, 27]; d.cell.styles.textColor = [255, 255, 255]; d.cell.styles.fontStyle = 'bold'; } }});
-    if (per.some(r => r[8] === -2)) para(`* Meno di ${MIN_N} passaggi misurati: valori poco indicativi, in grigio e in fondo all'elenco.`, 8);
+      const chronic = k.C >= 10 && k.over[5] >= k.C / 2, few = k.N < SAMPLE_MIN;
+      return {k, few, row: [r0.cat + ' ' + r0.train + (few ? ' *' : chronic ? ' !' : ''), r0.kind === 'arr' ? 'arr. da ' + titleCase(r0.origin || '') : 'part. per ' + titleCase(r0.dest || ''), times[0] ? times[0][0] : '',
+        k.N, fpct(k.punctTrad), fpct(k.punctEff), fmin(k.median), fmin(k.p90), k.S]};
+    }).sort((a, b) => (a.few - b.few) || ((a.k.punctEff ?? 2) - (b.k.punctEff ?? 2)) || ((b.k.mean ?? -1) - (a.k.mean ?? -1)));
+    table(['Treno', 'Tipo', 'Ora', 'N', 'Punt. trad.', 'Punt. eff.', 'Mediano', 'p90', 'Soppr.'], per.map(x => x.row), {styles: {fontSize: 8, cellPadding: 1.2}, columnStyles: {1: {cellWidth: 46}},
+      didParseCell: d => { const x = per[d.row.index]; if (d.section !== 'body' || !x) return;
+        if (x.few){ d.cell.styles.textColor = [120, 120, 120]; d.cell.styles.fontStyle = 'italic'; }
+        if (d.column.index === 8 && x.k.S > 0){ d.cell.styles.fillColor = [153, 27, 27]; d.cell.styles.textColor = [255, 255, 255]; d.cell.styles.fontStyle = 'bold'; } }});
+    para(`* Meno di ${SAMPLE_MIN} esiti classificabili: campione insufficiente, in grigio e in fondo. ! Ritardo cronico: almeno 10 corse misurate e almeno metà oltre 5 minuti. Ordinati dalla puntualità effettiva più bassa.`, 8);
     if (fin.length > 400){ head('Tutti i passaggi', 13, 12); para(`Sono ${fin.length}: l'elenco completo, con orari previsti e reali, binari e fonte del dato, è nel file "Dati grezzi (CSV)".`); }
     else { head('Tutti i passaggi');
     table(['Data', 'Ora prev.', 'Treno', 'Tipo', 'Da / per', 'Ritardo', 'Bin.', 'Note'], fin.map(r => [dmy(r.day), hm(r.sched), r.cat + ' ' + r.train, r.kind === 'arr' ? 'arrivo' : 'partenza',
@@ -3770,13 +3957,8 @@ async function recPdf(rec, rows){
     const arrRows = done.map(t => t.arr).filter(Boolean), depRows = done.map(t => t.dep).filter(Boolean);
     const SA = recStats(arrRows), SD = recStats(depRows);
     const nCanc = trips.filter(t => t.cancelled).length, nPart = trips.filter(t => t.partial).length;
-    head('Riepilogo');
-    const mx = s => s.maxRow ? `${fmin(s.max)} (${dmy(s.maxRow.day)})` : 'n.d.';
-    table(['', 'Arrivo a destinazione', "Partenza dall'origine"], [
-      ['Giorni con dato definitivo', SA.total, SD.total], ['Giorni con soppressione', `${nCanc} per intero, ${nPart} in parte`, '-'], ['Puntuale (entro 5 min)', fpct(SA.punctual), fpct(SD.punctual)],
-      ['Ritardo medio', fmin(SA.mean), fmin(SD.mean)], ['Ritardo mediano', fmin(SA.median), fmin(SD.median)], ['9 giorni su 10 entro', fmin(SA.p90), fmin(SD.p90)],
-      ['Oltre 15 minuti', SA.over15, SD.over15], ['Ritardo massimo', mx(SA), mx(SD)]], {columnStyles: {0: {fontStyle: 'bold', cellWidth: 55}},
-      didParseCell: d => { if (d.section === 'body' && d.row.index === 1 && d.column.index === 1 && nCanc + nPart){ d.cell.styles.textColor = [153, 27, 27]; d.cell.styles.fontStyle = 'bold'; } }});
+    qualitySection([['Arrivo a destinazione', arrRows], ["Partenza dall'origine", depRows]], [SA, SD], 'corse giornaliere del treno, misurate all\'arrivo a destinazione e alla partenza dall\'origine');
+    para(`Giorni con soppressione: ${nCanc} con il treno soppresso per intero, ${nPart} soppresso solo in parte del percorso.`);
     smallSample(SA);
     para(covText() + ' Un giorno senza il treno, con raccolta regolare, vuol dire che quel giorno non circolava (festivi, orario ridotto).'); covTable();
     head('Soppressioni', 13, 20);
@@ -3815,8 +3997,9 @@ async function recPdf(rec, rows){
       cellT(t.arr), t.arr && t.arr.delay != null ? t.arr.delay + ' min' : 'n.d.', t.cancelled ? 'SOPPRESSO' : t.partial ? 'SOPPRESSO IN PARTE' : !t.final ? 'in viaggio / non definitivo' : t.arr && t.arr.src !== 'reale' ? 'dato stimato' : '']),
       {didParseCell: cancCell(5)});
   }
+  glossary();
   const pages = doc.internal.getNumberOfPages();
-  for (let i = 1; i <= pages; i++){ doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120); doc.text(pt(`Intervia - ${rec.label} - pagina ${i} di ${pages}`), M, 292); doc.setTextColor(0); }
+  for (let i = 1; i <= pages; i++){ doc.setPage(i); doc.setFontSize(8); doc.setTextColor(120); doc.text(pt(`Intervia ${APP_VERSION} (KPI ${KPI_VERSION}) - ${rec.label} - elaborazione indipendente, non certificata - pagina ${i} di ${pages}`), M, 292); doc.setTextColor(0); }
   return doc;
 }
 // Excel con colori: soppressi in rosso, ritardo verde/arancione/rosso, filtri e intestazione bloccata
@@ -3838,11 +4021,11 @@ async function recXlsx(rec, rows){
   const sum = wb.addWorksheet('Riepilogo', {views: [{state: 'frozen', xSplit: rec.kind === 'train' ? 1 : 0, ySplit: 3}]});
   const ws = wb.addWorksheet('Passaggi', {views: [{state: 'frozen', xSplit: 2, ySplit: 1}]});     // data e giorno restano fermi a sinistra quando si scorre verso i colori
   ws.columns = [['Data', 12], ['Giorno', 8], ['Treno', 8], ['Cat.', 6], ['Origine', 20], ['Destinazione', 20], ['Stazione', 20], ['Tipo', 9], ['Previsto', 9], ['Reale', 9],
-    ['Ritardo (min)', 12], ['Binario', 8], ['Bin. previsto', 11], ['Soppresso', 20], ['Fonte del ritardo', 22], ['Definitivo', 10], ['Nota soppressione', 50]].map(([header, width]) => ({header, width}));
+    ['Ritardo (min)', 12], ['Binario', 8], ['Bin. previsto', 11], ['Soppresso', 20], ['Fonte del ritardo', 22], ['Definitivo', 10], ['Nota soppressione', 50], ['Esito', 30]].map(([header, width]) => ({header, width}));
   const hd = ws.getRow(1); hd.font = {bold: true, color: {argb: 'FFFFFFFF'}}; hd.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FF0B2545'}}; hd.alignment = {vertical: 'middle', wrapText: true}; hd.height = 30;
   for (const r of rows){
     const row = ws.addRow([xlDate(r.day), dayLabel(r.day), r.train, r.cat, titleCase(r.origin), titleCase(r.dest), titleCase(r.station), r.kind === 'arr' ? 'arrivo' : 'partenza', hm(r.sched), hm(r.real),
-      r.delay == null ? null : r.delay, r.track || '', r.track_sched || '', r.cancelled ? cancTxt(r) : 'no', SRC_TXT[r.src] || r.src, r.final ? 'sì' : 'no', cancDetail(r)]);
+      r.delay == null ? null : r.delay, r.track || '', r.track_sched || '', r.cancelled ? cancTxt(r) : 'no', SRC_TXT[r.src] || r.src, r.final ? 'sì' : 'no', cancDetail(r), OUTCOME_TXT[outcome(r)]]);
     if (r.cancelled){                                   // soppresso: riga grigia barrata + etichetta bianca su rosso scuro (in parte: arancio scuro)
       xlCanc(row, 14, r);
     } else if (r.delay != null){
@@ -3851,7 +4034,7 @@ async function recXlsx(rec, rows){
     if (r.track && r.track_sched && r.track !== r.track_sched) row.getCell(12).font = {bold: true, color: {argb: 'FF92400E'}};
     if (!r.final) row.getCell(16).font = {italic: true, color: {argb: 'FF6B7280'}};
   }
-  ws.autoFilter = {from: 'A1', to: 'Q1'}; xlDateCol(ws);
+  ws.autoFilter = {from: 'A1', to: 'R1'}; xlDateCol(ws);
   // Foglio "Soppressi": solo i treni soppressi, con il dettaglio
   const sx = wb.addWorksheet('Soppressi', {views: [{state: 'frozen', xSplit: 2, ySplit: 1}]});
   sx.columns = [['Data', 12], ['Giorno', 8], ['Treno', 8], ['Cat.', 6], ['Origine', 20], ['Destinazione', 20], ['Stazione', 20], ['Tipo', 9], ['Previsto', 9], ['Soppressione', 20], ['Dettaglio (ViaggiaTreno)', 60]].map(([header, width]) => ({header, width}));
@@ -3864,7 +4047,7 @@ async function recXlsx(rec, rows){
   sum.columns = [{width: 14}, {width: 30}, {width: 10}, {width: 12}, {width: 12}, {width: 12}, {width: 12}, {width: 12}];
   sum.addRow([rec.label, `dal ${dmy(rec.start)} al ${dmy(rec.end)}${rec.dayFilter ? ' · solo ' + DAYTYPE_TXT[rec.dayFilter] : ''}`]).font = {bold: true, size: 13};
   const fin = rows.filter(r => r.final), S = recStats(fin), totCx = fin.filter(r => r.cancelled).length;
-  const top = sum.addRow([rec.kind === 'train' ? '' : `Soppressi: ${totCx} su ${fin.length} passaggi definitivi (${fin.length ? (totCx / fin.length * 100).toFixed(1).replace('.', ',') : 0}%) · puntuali ${fpct(S.punctual)} · ritardo medio ${fmin(S.mean)}`]);
+  const top = sum.addRow([rec.kind === 'train' ? '' : `Movimenti: N = ${S.N} esiti classificabili · puntualità effettiva ${fnd(S.P, S.N)} · tradizionale ${fnd(S.P, S.C)} · soppressi ${fnd(S.S, S.N)} · ritardo medio ${fmin(S.mean)} · p90 ${fmin(S.p90)} · Uc ${S.Uc} · ignoti ${S.U}`]);
   top.font = {bold: true, color: {argb: totCx ? 'FF991B1B' : 'FF166534'}};
   if (rec.kind === 'train'){
     const trips = tripsByDay(rows), nC = trips.filter(t => t.cancelled).length, nP = trips.filter(t => t.partial).length;
@@ -3880,14 +4063,15 @@ async function recXlsx(rec, rows){
       else [4, 6].forEach(i => { const v = row.getCell(i).value; if (v != null){ row.getCell(i).fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: DELAY_FILL(v)}}; row.getCell(i).font = {color: {argb: DELAY_FONT(v)}}; } });
     }
   } else {
-    xlHead(sum.addRow(['Treno', 'Tipo', 'Ora', 'Passaggi', 'Soppressi', '% soppressi', 'Puntuali', 'Rit. medio', 'Giorni soppresso']));
+    xlHead(sum.addRow(['Treno', 'Tipo', 'Ora', 'N', 'Soppressi', 'Soppressi su N', 'Punt. tradizionale', 'Rit. medio', 'Giorni soppresso', 'Punt. effettiva', 'p90']));
+    sum.getColumn(10).width = 14; sum.getColumn(11).width = 8;
     sum.getColumn(9).width = 40;
     const per = [...groupBy(fin, r => r.train + '|' + r.kind)].map(([, rs]) => [rs, recStats(rs)]).sort((a, b) => b[1].cancelled - a[1].cancelled || (b[1].mean ?? -1) - (a[1].mean ?? -1));
     for (const [rs, s] of per){
       const r0 = rs[rs.length - 1];
-      const row = sum.addRow([r0.cat + ' ' + r0.train, r0.kind === 'arr' ? 'arr. da ' + titleCase(r0.origin || '') : 'part. per ' + titleCase(r0.dest || ''), hm(r0.sched), s.total, s.cancelled,
-        s.total ? s.cancelled / s.total : 0, s.punctual, s.mean == null ? null : Math.round(s.mean * 10) / 10, rs.filter(r => r.cancelled).map(r => dmy(r.day)).join(', ')]);
-      row.getCell(6).numFmt = '0%'; row.getCell(7).numFmt = '0%';
+      const row = sum.addRow([r0.cat + ' ' + r0.train, r0.kind === 'arr' ? 'arr. da ' + titleCase(r0.origin || '') : 'part. per ' + titleCase(r0.dest || ''), hm(r0.sched), s.N, s.S,
+        s.suppr, s.punctTrad, s.mean == null ? null : Math.round(s.mean * 10) / 10, rs.filter(r => r.cancelled).map(r => dmy(r.day)).join(', '), s.punctEff, s.p90]);
+      [6, 7, 10].forEach(i => { row.getCell(i).numFmt = '0.0%'; if (row.getCell(i).value == null) row.getCell(i).value = 'N/D'; });
       if (s.cancelled) [5, 6].forEach(i => { row.getCell(i).fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FF991B1B'}}; row.getCell(i).font = {bold: true, color: {argb: 'FFFFFFFF'}}; });
       if (s.mean != null){ row.getCell(8).fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: DELAY_FILL(s.mean)}}; row.getCell(8).font = {color: {argb: DELAY_FONT(s.mean)}}; }
     }
@@ -3900,16 +4084,23 @@ async function recXlsx(rec, rows){
   [['SOPPRESSO', 'Riga rosa barrata: treno soppresso per intero', 'FF991B1B'], ['SOPPRESSO IN PARTE', 'Treno soppresso solo in parte del percorso, o fermata soppressa (dettaglio nella colonna Nota)', 'FFC2410C'], ['Ritardo verde', 'Entro 5 minuti: puntuale', 'FFDCFCE7'], ['Ritardo arancione', 'Da 6 a 15 minuti', 'FFFEF3C7'],
    ['Ritardo rosso', 'Oltre 15 minuti', 'FFFEE2E2'], ['Binario in arancione', 'Binario cambiato rispetto al previsto', null], ['Definitivo "no"', 'Treno non ancora passato o orario reale non ancora letto: il ritardo può cambiare', null]]
     .forEach(([a, b, f]) => { const row = lg.addRow([a, b]); if (f) row.getCell(1).fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: f}}; if (f === 'FF991B1B' || f === 'FFC2410C') row.getCell(1).font = {bold: true, color: {argb: 'FFFFFFFF'}}; });
-  lg.addRow([]); lg.addRow(['Fonte', 'ViaggiaTreno (non ufficiale). Ritardo = orario reale - orario previsto.']);
+  lg.addRow([]); lg.addRow(['Fonte', 'ViaggiaTreno (non ufficiale). Elaborazione indipendente, non certificata. Intervia ' + APP_VERSION + ', motore KPI ' + KPI_VERSION + '.']);
+  lg.addRow([]); xlHead(lg.addRow(['Spiegazione delle voci', '']));
+  GLOSSARY.forEach(([a, b]) => { const row = lg.addRow([a, b]); row.getCell(1).font = {bold: true}; row.getCell(2).alignment = {wrapText: true, vertical: 'top'}; });
+  lg.addRow([]); xlHead(lg.addRow(['Colonne del CSV', '']));
+  CSV_DICT.forEach(([a, b]) => { const row = lg.addRow([a, b]); row.getCell(1).font = {bold: true}; row.getCell(2).alignment = {wrapText: true, vertical: 'top'}; });
+  lg.addRow([]); xlHead(lg.addRow(['Metodo e limiti', '']));
+  METHOD_NOTES.forEach(t => { const row = lg.addRow(['', t]); row.getCell(2).alignment = {wrapText: true, vertical: 'top'}; });
   return new Blob([await wb.xlsx.writeBuffer()], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 async function recExport(id, kind, btn){
   const msg = btn.closest('.rec').querySelector('[data-recmsg]'), lab = btn.textContent;
   btn.disabled = true; btn.textContent = 'Preparo…'; msg.textContent = '';
   try{
-    const {rec, rows: all, cov} = await recFetch(id);
+    const {rec, rows: raw, cov} = await recFetch(id);
+    const all = recNormalize(rec, raw);                  // doppioni e giorni fuori periodo tolti prima di ogni calcolo
     const dt = $('#recDays').value, rows = dt && kind !== 'csv' ? all.filter(r => dayType(r.day) === dt) : all;
-    rec.dayFilter = kind !== 'csv' ? dt : ''; rec.cov = cov;
+    rec.dayFilter = kind !== 'csv' ? dt : ''; rec.cov = cov; rec.norm = {dup: all.dupRemoved || 0, out: all.outOfPeriod || 0};
     if (kind === 'csv') download(recFile(rec, 'csv'), new Blob([recCsv(rows)], {type: 'text/csv;charset=utf-8'}));
     else if (kind === 'xlsx') download(recFile(rec, 'xlsx'), await recXlsx(rec, rows));
     else { const doc = await recPdf(rec, rows); download(recFile(rec, 'pdf'), doc.output('blob')); }

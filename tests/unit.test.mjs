@@ -35,7 +35,7 @@ function grab(name) {
 const names = ['RAIL', 'modeGroup', 'apiModes', 'TICKETS', 'ticketLinks', 'TZ', 'romeDay', 'tzOffsetMin', 'romeISO',
   'COORD_RE', 'kmBetween', 'shiftLeg', 'applySnap', 'filterIt', 'walkMeters', 'transferMargins', 'nTransit', 'SORTS',
   'parseLineQuery', 'decodePolyline', 'delayMin', 'ERR_MSG', 'NetError', 'fetchT', 'httpKind', 'OPTIONAL_PARAMS',
-  'fmtT', 'titleCase', 'dmy', 'hm', 'SRC_TXT', 'cancKind', 'cancTxt', 'cancDetail', 'recCsv', 'recStats', 'DELAY_BINS', 'delayHistogram', 'groupBy', 'tripsByDay', 'mergeVt', 'pt',
+  'fmtT', 'titleCase', 'dmy', 'hm', 'SRC_TXT', 'cancKind', 'cancTxt', 'cancDetail', 'recCsv', 'KPI_VERSION', 'SAMPLE_MIN', 'SAMPLE_GOOD', 'romeHM', 'romeDate', 'outcome', 'recNormalize', 'nrank', 'ratio', 'kpiEngine', 'recStats', 'TIME_BANDS', 'inBand', 'fpctN', 'fnd', 'DELAY_BINS', 'delayHistogram', 'groupBy', 'tripsByDay', 'mergeVt', 'pt',
   'easter', 'FESTIVI', 'dayType', 'WD_TXT', 'dayLabel', 'verCmp', 'addDays', 'COV_GAP', 'coverage',
   'fmtD', 'fmtDur', 'ICON', 'NAME', 'TRIP_WD', 'daysText', 'plusDay', 'nextOccurrence', 'tripPick', 'itinText', 'icsFor', 'niceStop', 'niceLine', 'xferInfo', 'BYDAY', 'romeLocal', 'VTZ_ROME', 'remindIcs'];
 const ctx = { console, URLSearchParams, Intl, Date, Math, AbortController, DOMException, setTimeout, clearTimeout, last: null, stArr: false };
@@ -227,7 +227,7 @@ await test('CSV: separatore ";", BOM per Excel, campi con ";" tra virgolette, or
   const csv = ctx.recCsv([R({ real: Date.parse('2026-11-27T07:06:00Z'), delay: 6, dest: 'MORTARA; VIA VIGEVANO' })]);
   assert.ok(csv.startsWith('﻿Data;Giorno;Treno;'));
   const line = csv.split('\r\n')[1];
-  assert.match(line, /^27\/11\/2026;ven;10062;REG;Milano Rogoredo;"Mortara; Via Vigevano";Abbiategrasso;S01067;partenza;08:00;08:06;6;2;1;no;orario reale;sì;$/);
+  assert.match(line, /^27\/11\/2026;ven;10062;REG;Milano Rogoredo;"Mortara; Via Vigevano";Abbiategrasso;S01067;partenza;08:00;08:06;6;2;1;no;orario reale;sì;;2026-11-27;2026-11-27T07:00:00Z;2026-11-27T07:06:00Z;6;C;$/);
 });
 await test('tabellone: ritardi ViaggiaTreno uniti per numero, treni mancanti aggiunti, "non ancora partito" onesto', () => {
   const base = Date.parse('2026-11-27T11:00:00Z');
@@ -359,12 +359,55 @@ await test('Soppressi: tipo dalla nota, CSV con colonna nota, giorni soppressi i
   assert.equal(ctx.cancTxt({ cancelled: 1, note: 'fermata soppressa' }), 'FERMATA SOPPRESSA');
   assert.equal(ctx.cancDetail({ note: 'soppresso in parte: Treno cancellato da A a B' }), 'Treno cancellato da A a B');
   const csv = ctx.recCsv([{ day: '2026-12-01', train: '1', cat: 'REG', kind: 'dep', sched: 0, cancelled: 1, final: 1, note: 'soppresso in parte: da A a B' }]);
-  assert.match(csv, /SOPPRESSO IN PARTE;/); assert.match(csv, /;da A a B\r\n$/);
+  assert.match(csv, /SOPPRESSO IN PARTE;/); assert.match(csv, /;da A a B;2026-12-01;/); assert.match(csv, /;S;parziale\r\n$/);
   const rows = [{ day: '2026-12-01', kind: 'dep', sched: 1, cancelled: 0, final: 1 }, { day: '2026-12-01', kind: 'arr', sched: 2, cancelled: 1, final: 1, note: 'soppresso in parte: x' },
     { day: '2026-12-02', kind: 'dep', sched: 1, cancelled: 1, final: 1 }, { day: '2026-12-02', kind: 'arr', sched: 2, cancelled: 1, final: 1 }];
   const t = ctx.tripsByDay(rows);
   assert.equal(JSON.stringify(t.map(x => [x.cancelled, x.partial])), JSON.stringify([[false, true], [true, false]]));
   assert.equal(t[0].note, 'soppresso in parte: x');
+});
+
+console.log('Osservatorio 3.3.0 (SPEC sez. 9.1)');
+await test('CSV: protezione da formule sulle celle di testo, numeri negativi intatti', () => {
+  const csv = ctx.recCsv([R({ origin: '=CMD()', delay: -2, kind: 'dep' })]);
+  assert.match(csv, /;'=Cmd\(\);/i); assert.match(csv, /;-2;/);
+});
+await test('KPI: fixture della specifica (10 movimenti) e identità P+L+S = N', () => {
+  const t0 = Date.parse('2026-12-01T07:00:00Z');
+  const rows = [-2, 0, 3, 5, 6, 15, 16].map((d, i) => R({ kind: i === 0 ? 'dep' : 'arr', delay: d, sched: t0 + i * 60000, train: String(100 + i) }))
+    .concat([R({ cancelled: 1, delay: null, note: 'soppresso: x', train: '200' }), R({ cancelled: 1, delay: null, note: 'fermata soppressa', train: '201' }), R({ delay: null, train: '300' })]);
+  const k = ctx.kpiEngine(rows);
+  assert.deepEqual([k.C, k.S, k.N, k.P, k.L, k.over[15], k.U, k.Uc], [7, 2, 9, 4, 3, 1, 1, 0]);
+  assert.equal(k.P + k.L + k.S, k.N);
+  const r2 = x => Math.round(x * 10000) / 100;
+  assert.equal(r2(k.punctTrad), 57.14); assert.equal(r2(k.punctEff), 44.44); assert.equal(r2(k.suppr), 22.22); assert.equal(r2(k.lateN), 33.33); assert.equal(r2(k.grave), 14.29);
+  assert.equal(k.mean, 45 / 7); assert.equal(k.median, 5); assert.deepEqual([k.p90, k.p95, k.p99, k.max], [16, 16, 16, 16]); assert.equal(k.early, 1); assert.equal(k.minutes, 45);
+});
+await test('KPI: denominatori zero = N/D, mai 0% o 100%; tutti soppressi; soglie esatte 5 e 15', () => {
+  const z = ctx.kpiEngine([]); assert.equal(z.punctTrad, null); assert.equal(z.punctEff, null); assert.equal(ctx.fnd(0, 0), 'N/D (0/0)'); assert.equal(z.sample, 'insufficiente');
+  const sx = ctx.kpiEngine([R({ cancelled: 1, delay: null }), R({ cancelled: 1, delay: null })]); assert.equal(sx.punctTrad, null); assert.equal(sx.punctEff, 0); assert.equal(sx.suppr, 1);
+  const ign = ctx.kpiEngine([R({ delay: null }), R({ delay: 4, src: 'tabellone' })]); assert.deepEqual([ign.U, ign.Uc, ign.N, ign.punctEff], [1, 1, 0, null]);
+  const th = ctx.kpiEngine([R({ delay: 5 }), R({ delay: 6 }), R({ delay: 15 }), R({ delay: 16 })]); assert.equal(th.P, 1); assert.equal(th.over[15], 1);
+  assert.equal(ctx.kpiEngine([R({ delay: 2, final: 0 })]).pending, 1, 'un provvisorio non diventa ritardo zero');
+});
+await test('KPI: aggregati ponderati (1/1 + 0/9 = 10%, non 50%)', () => {
+  const a = [R({ delay: 0 })], b = Array.from({ length: 9 }, (_, i) => R({ delay: 20, train: 'x' + i }));
+  assert.equal(ctx.kpiEngine([...a, ...b]).punctTrad, 0.1);
+});
+await test('Pulizia: doppione del treno passato dopo mezzanotte, giorno = data italiana dell\'orario previsto, fuori periodo escluso', () => {
+  const sched = Date.parse('2026-11-28T23:20:00Z');           // 29/11 alle 00:20 ora italiana
+  const rec = { kind: 'station', start: '2026-11-29', end: '2026-12-31' };
+  const rows = [R({ day: '2026-11-28', sched, delay: 3, src: 'reale', final: 1 }), R({ day: '2026-11-29', sched, delay: 1, src: 'tabellone', final: 1 }),
+    R({ day: '2026-11-28', sched: Date.parse('2026-11-28T20:00:00Z'), train: '9' })];
+  const out = ctx.recNormalize(rec, rows);
+  assert.equal(out.length, 1); assert.equal(out[0].day, '2026-11-29'); assert.equal(out[0].src, 'reale'); assert.equal(out.dupRemoved, 1); assert.equal(out.outOfPeriod, 1);
+});
+await test('Fasce orarie semichiuse [07:00, 09:00) in ora italiana, notte a cavallo della mezzanotte', () => {
+  const b79 = ctx.TIME_BANDS.find(b => b[0] === '07-09'), night = ctx.TIME_BANDS.find(b => /notte/.test(b[0]));
+  assert.equal(ctx.inBand(ctx.romeHM(Date.parse('2026-12-01T06:00:00Z')), b79), true, '07:00 incluso');
+  assert.equal(ctx.inBand(ctx.romeHM(Date.parse('2026-12-01T08:00:00Z')), b79), false, '09:00 escluso');
+  assert.equal(ctx.inBand(ctx.romeHM(Date.parse('2026-07-01T05:30:00Z')), b79), true, 'ora legale: 07:30');
+  assert.equal(ctx.inBand(23 * 60, night), true); assert.equal(ctx.inBand(5 * 60 + 59, night), true); assert.equal(ctx.inBand(6 * 60, night), false);
 });
 
 console.log(`\n${passed} passati, ${failed} falliti`);
