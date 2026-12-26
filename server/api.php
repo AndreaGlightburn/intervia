@@ -169,7 +169,7 @@ if (in_array($a, ['lines', 'line', 'citylines', 'diag'], true)) rate_limit('heav
 housekeeping();
 
 /* ---------- Verifica ---------- */
-if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.3.0', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
+if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.3.1', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
 if ($a === 'diag') {   // verifica in PARALLELO se il server raggiunge le fonti (risposta entro ~10 s)
     @set_time_limit(30);
     $q = rawurlencode('[out:json][timeout:5];node(1);out;');
@@ -653,6 +653,8 @@ function collect_rec($db, $r, $deadline) {
         if ($t) foreach (train_rows($r['id'], $t, $x['train'], $x['o'], $x['d'], $r['code']) as $row) {
             if ($row['kind'] !== $x['kind']) continue;
             $row['station'] = $r['label'];
+            $row['day'] = $x['day'];      // 2.3.1: stessa chiave della riga del tabellone (data italiana del passaggio), non il giorno di partenza del treno:
+                                          // prima un treno partito prima di mezzanotte e passato dopo diventava un doppione col giorno precedente
             obs_put($db, $row); $done = $row['final'] == 1;
         }
         if (!$done && $x['sched'] < ($now - 6 * 3600) * 1000)            // nessun orario reale dopo 6 ore: resta il dato del tabellone
@@ -678,7 +680,7 @@ if (in_array($a, ['rec_list', 'rec_add', 'rec_stop', 'rec_del', 'rec_data', 'rec
         foreach ($recs as $r) {
             if (time() > $deadline) break;
             $err = null;
-            try { $db->beginTransaction(); collect_rec($db, $r, $deadline); cov_mark($db, $r['id'], time()); $db->commit(); }
+            try { $db->beginTransaction(); collect_rec($db, $r, $deadline); if (date('Y-m-d') >= $r['start'] && date('Y-m-d') <= $r['end']) cov_mark($db, $r['id'], time()); $db->commit(); }
             catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); $err = substr($e->getMessage() . ($LAST_ERR ? ' (' . $LAST_ERR . ')' : ''), 0, 200); }
             $db->prepare('UPDATE recs SET last_run = ?, last_err = ? WHERE id = ?')->execute([time(), $err, $r['id']]);
             $done[] = ['id' => (int)$r['id'], 'error' => $err];
