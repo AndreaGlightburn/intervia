@@ -79,6 +79,11 @@ Grafica ispirata (non copiata) a un'app treni di riferimento: leggibilità, spaz
 - App: `cancKind/cancTxt/cancDetail`; PDF stazione con sezione "Treni soppressi" (conteggio e %, grafico per giorno, treni soppressi più volte, elenco completo fino a 300 righe); PDF treno con sezione "Soppressioni" (giorni interi / in parte) e "SP" nel grafico; Excel con fogli Riepilogo (per treno o per giorno) e Soppressi, colonna Nota; CSV con colonna "Nota soppressione"; scheda registrazione con "✕ N soppressi".
 - Limite noto: un treno soppresso che sparisce dal tabellone ViaggiaTreno non viene visto da una registrazione di stazione.
 
+### 0.8 — v3.3.0 + api 2.3.1 (26/12/2026): osservatorio, P0 + P1 report
+- Specifica dell'utente "Osservatorio prestazioni ferroviarie v1.0": definizioni in **SPEC.md**, audit e lacune in **docs/AUDIT-P0.md**, novità in **CHANGELOG.md**, guida utente in docs/GUIDA-OSSERVATORIO.md.
+- Motore KPI unico `kpiEngine` + `outcome` + `recNormalize` (index.html); `recStats` è ora un alias. Test della fixture §9.1 in tests/unit.test.mjs.
+- Da fare: P1 in app (cruscotto, filtri fascia/direttrice), P2 (eventi annotati, anomalie, correlazione arrivo/partenza), regressione con i CSV reali di Albairate e Milano Centrale.
+
 ## 1. Audit (Fase A)
 
 | # | Problema | File / funzione | Esito verifica | Impatto | Pr. | Soluzione |
