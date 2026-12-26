@@ -665,7 +665,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
 
 <script>
 'use strict';
-const APP_VERSION = '3.3.0', APP_DATE = '2026-12-26', APP_AUTHOR = 'Pony10';
+const APP_VERSION = '3.3.1', APP_DATE = '2026-12-26', APP_AUTHOR = 'Pony10';
 const API = 'https://api.transitous.org';
 const PLAN_VERSIONS = ['v5', 'v4', 'v3'];
 let planVer = null;           // versione funzionante, scoperta al primo uso
@@ -3860,7 +3860,8 @@ async function recPdf(rec, rows){
       img(stackBar([[k.P, '#16A34A', 'puntuali'], [k.L, '#F59E0B', 'in ritardo'], [k.S, '#991B1B', 'soppressi']], k.N), 900, 110);
       para(`Puntuali ${fnd(k.P, k.N)} + in ritardo ${fnd(k.L, k.N)} + soppressi ${fnd(k.S, k.N)} = 100% di N. Fuori da N: ${k.Uc} circolati con ritardo non confermato e ${k.U} con esito ignoto.`, 8.5);
     }
-    if (k.pending) para(`${k.pending} movimenti recenti sono ancora provvisori (in attesa dell'orario reale) e non sono conteggiati.`);
+    const pend = rows.filter(r => !r.final).length;     // K è calcolato sui soli definitivi: i provvisori si contano sui dati completi
+    if (pend) para(`${pend} ${station ? 'movimenti recenti sono' : 'passaggi recenti sono'} ancora provvisori (in attesa dell'orario reale) e non sono conteggiati.`);
     if (rec.norm && (rec.norm.dup || rec.norm.out)) para(`Pulizia dei dati: tolti ${rec.norm.dup} doppioni dello stesso movimento (treni passati dopo mezzanotte registrati due volte, difetto corretto nell'api 2.3.1) e ${rec.norm.out} movimenti con data fuori dal periodo impostato.`, 8.5);
     para('Movimenti attesi (A): non disponibili, perché Intervia non acquisisce un orario ufficiale indipendente; i denominatori sono quindi "movimenti rilevati con esito noto", non "tutti i treni programmati". Un treno soppresso che sparisce dal tabellone senza lasciare traccia non può essere contato.', 8.5);
   };

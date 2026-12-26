@@ -27,3 +27,12 @@ Il picco di soppressioni coincide con lo sciopero nazionale del trasporto ferrov
 - ViaggiaTreno non ufficiale: formati e disponibilità possono cambiare; nessuna richiesta aggiuntiva introdotta.
 - Cambio di definizione (Uc) → la puntualità tradizionale 3.3.0 può differire leggermente dai PDF ≤ 3.2.1 (documentato nel report, "Metodo e limiti").
 - Regressione sui due report reali (sez. 9.2 della specifica) **non ancora eseguita**: servono i CSV grezzi delle due registrazioni (Albairate-Vermezzo e Milano Centrale) scaricati dall'app.
+
+## Regressione sul report reale di Albairate-Vermezzo (26/12/2026, sez. 9.2)
+Su PDF 3.3.0 e CSV dello stesso pomeriggio (periodo 29/11/2026–26/02/2027, raccolta in corso):
+- Movimenti definitivi 5.410 e soppressi 278 — **coincidono** con il PDF 3.2.1 della specifica. Puntualità tradizionale 91,2% (4.645/5.095), effettiva 86,5% (4.645/5.373), media 2,2 min, mediana 1, p90 5, oltre 15 min 100 — coincidono con la tabella della sez. 1.
+- 2 doppioni tolti (treni dopo mezzanotte); nessuna data 28/11 nei dati; 4/12: 120 soppressi su 278 (coincide).
+- Partenze 07:00–09:00: 366 definitive, 19 soppressi (coincide); puntualità sui circolati misurati 71,1% (243/342) contro il 71,5% stimato, effettiva 67,3% (243/361) contro 67,8%: la differenza viene dai 5 movimenti con esito ignoto (U), che la stima della specifica contava fra i circolati.
+- Filtro testuale "destinazione Milano" nelle partenze 07–09: 181 movimenti (coincide), 11 soppressi contro 13 stimati; filtro non affidabile come direttrice, da sostituire (vedi lacune).
+- Il CSV di Milano Centrale non è ancora stato fornito.
+- Correzione emersa: il conteggio dei movimenti provvisori nel PDF era calcolato sui soli definitivi (sempre 0); corretto in 3.3.1.
