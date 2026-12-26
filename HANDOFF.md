@@ -82,7 +82,8 @@ Grafica ispirata (non copiata) a un'app treni di riferimento: leggibilità, spaz
 ### 0.8 — v3.3.0 + api 2.3.1 (26/12/2026): osservatorio, P0 + P1 report
 - Specifica dell'utente "Osservatorio prestazioni ferroviarie v1.0": definizioni in **SPEC.md**, audit e lacune in **docs/AUDIT-P0.md**, novità in **CHANGELOG.md**, guida utente in docs/GUIDA-OSSERVATORIO.md.
 - Motore KPI unico `kpiEngine` + `outcome` + `recNormalize` (index.html); `recStats` è ora un alias. Test della fixture §9.1 in tests/unit.test.mjs.
-- Da fare: P1 in app (cruscotto, filtri fascia/direttrice), P2 (eventi annotati, anomalie, correlazione arrivo/partenza), regressione con i CSV reali di Albairate e Milano Centrale.
+- 3.4.0: cruscotto in app (`openDash`, `renderDash`, `dashDrill`, pagina `#dashModal`).
+- Da fare: direttrice pendolare (serve il percorso delle fermate), P2 (eventi annotati, anomalie, correlazione arrivo/partenza), regressione con i CSV reali di Albairate e Milano Centrale.
 
 ## 1. Audit (Fase A)
 

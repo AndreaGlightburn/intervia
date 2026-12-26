@@ -321,6 +321,34 @@ ol.stl li .act button{font-size:13px;border:1px solid var(--line);background:var
 /* ---- Pagina Informazioni ---- */
 #infoModal,.page{position:fixed;inset:0;z-index:1100;background:var(--bg);display:none;flex-direction:column;overflow:auto}
 .page.on{display:flex}
+#dashModal{z-index:1150}
+.dash-f .seg{margin-bottom:10px}
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px}
+.dash-grid label{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:4px;margin:0}
+.dash-grid select{font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.kpi b{display:block;font-size:28px;line-height:1.1}
+.kpi span{display:block;font-size:14px;color:var(--mute);margin-top:4px}
+.kpi.main{border-color:var(--pri);border-width:2px}
+.kpi .cmp{font-size:13px;margin-top:6px}
+.sbar{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:8px 0 6px;background:var(--chip)}
+.sbar i{display:block;height:100%}
+.sbar .p{background:#16A34A}.sbar .l{background:#F59E0B}.sbar .s{background:#991B1B}
+.sleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mute)}
+.sleg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.drow{display:grid;grid-template-columns:76px 1fr 64px;align-items:center;gap:8px;font-size:14px;padding:3px 0}
+.drow .bar{height:16px;border-radius:5px;background:var(--chip);overflow:hidden;display:flex}
+.drow .bar i{height:100%;display:block}
+.drow small{color:var(--mute);text-align:right}
+.trow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 2px;color:var(--ink);font:inherit;cursor:pointer}
+.trow small{color:var(--mute);grid-column:1/-1;font-size:13px}
+.trow .v{font-weight:800}
+.dq{font-size:14px;color:var(--mute)}
+.mvt{width:100%;border-collapse:collapse;font-size:14px}
+.mvt td,.mvt th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+.mvt .canc{color:var(--bad);font-weight:700}
+
 .rec .rh{display:flex;align-items:center;gap:12px}
 .rec .rh .li-ic{flex:0 0 auto}
 .rec h3{margin:0;font-size:18px;flex:1;min-width:0}
@@ -653,6 +681,27 @@ details.idet[open] .ich{transform:rotate(90deg)}
     </div>
   </div>
 </div>
+<div id="dashModal" class="page" role="dialog" aria-modal="true" aria-labelledby="dashTitle">
+  <header class="appbar" style="position:sticky">
+    <button type="button" class="iconbtn" id="dashClose" aria-label="Indietro"><svg class="i"><use href="#ic-back"/></svg></button>
+    <h1 id="dashTitle" style="font-size:22px">Qualità del servizio</h1>
+    <button type="button" class="iconbtn" id="dashReload" aria-label="Ricarica i dati" title="Ricarica"><svg class="i"><use href="#ic-refresh"/></svg></button>
+  </header>
+  <div style="padding:4px 16px 24px;max-width:720px;margin:0 auto;width:100%">
+    <div class="sub" id="dashSub" style="margin:0 4px 10px"></div>
+    <div class="card dash-f" id="dashFilters">
+      <div class="seg" id="dashDir"></div>
+      <div class="dash-grid">
+        <label>Fascia oraria<select id="dashBand"></select></label>
+        <label>Giorni<select id="dashDays"><option value="">tutti</option><option value="feriale">feriali</option><option value="sabato">sabato</option><option value="festivo">domeniche e festivi</option></select></label>
+        <label>Periodo<select id="dashPer"><option value="">tutto il periodo</option><option value="7">ultimi 7 giorni</option><option value="30">ultimi 30 giorni</option><option value="90">ultimi 90 giorni</option></select></label>
+        <label>Categoria<select id="dashCat"></select></label>
+        <label>Soglia puntualità<select id="dashThr"></select></label>
+      </div>
+    </div>
+    <div id="dashOut" aria-live="polite"></div>
+  </div>
+</div>
 <div id="mapModal" role="dialog" aria-modal="true" aria-label="Scegli un punto sulla mappa">
   <div class="mm-head"><b id="mmTitle">Scegli sulla mappa</b><button type="button" id="mmGps">📍 Qui</button><button type="button" id="mmClose">✕</button></div>
   <div id="pickMap"></div>
@@ -665,7 +714,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
 
 <script>
 'use strict';
-const APP_VERSION = '3.3.2', APP_DATE = '2026-12-26', APP_AUTHOR = 'Pony10';
+const APP_VERSION = '3.4.0', APP_DATE = '2026-12-26', APP_AUTHOR = 'Pony10';
 const API = 'https://api.transitous.org';
 const PLAN_VERSIONS = ['v5', 'v4', 'v3'];
 let planVer = null;           // versione funzionante, scoperta al primo uso
@@ -3318,7 +3367,7 @@ function closeRec(){ $('#recModal').classList.remove('on'); $('#recOpen').focus(
 $('#recOpen').onclick = () => openRec();
 $('#recClose').onclick = closeRec;
 $('#recReload').onclick = () => loadRecList();
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#recModal').classList.contains('on')) closeRec(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#recModal').classList.contains('on') && !$('#dashModal').classList.contains('on')) closeRec(); });
 $('#recKind').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setRecKind(b.dataset.v); });
 $('#recDirs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -3423,7 +3472,8 @@ function renderRecList(recs, reader){
       ${fresh ? '<div class="meta">I dati arrivano alla prima raccolta del server (ogni 10 minuti con cron-job.org).</div>' : ''}
       ${r.last_err ? `<div class="meta" style="color:var(--bad)">Ultimo errore: ${esc(r.last_err)}</div>` : ''}
       <div class="acts">
-        <button type="button" class="pri" data-pdf="${r.id}" ${r.nfinal ? '' : 'disabled'}>Report PDF</button>
+        <button type="button" class="pri" data-dash="${r.id}" ${r.nfinal ? '' : 'disabled'}>Cruscotto</button>
+        <button type="button" data-pdf="${r.id}" ${r.nfinal ? '' : 'disabled'}>Report PDF</button>
         <button type="button" data-xlsx="${r.id}" ${r.n ? '' : 'disabled'}>Excel (colori)</button>
         <button type="button" data-csv="${r.id}" ${r.n ? '' : 'disabled'}>Dati grezzi (CSV)</button>
         ${reader || r.status === 'completata' ? '' : `<button type="button" data-rstop="${r.id}" title="Ferma la raccolta e tieni i dati">Interrompi</button>`}
@@ -3432,6 +3482,7 @@ function renderRecList(recs, reader){
       ${r.status !== 'completata' && r.nfinal ? '<div class="meta">Il report si può scaricare anche ora, con i dati raccolti finora (parziale).</div>' : ''}
       <div class="meta" data-recmsg role="status"></div></div>`;
   }).join('');
+  box.querySelectorAll('[data-dash]').forEach(b => b.onclick = () => openDash(+b.dataset.dash));
   box.querySelectorAll('[data-csv]').forEach(b => b.onclick = () => recExport(+b.dataset.csv, 'csv', b));
   box.querySelectorAll('[data-pdf]').forEach(b => b.onclick = () => recExport(+b.dataset.pdf, 'pdf', b));
   box.querySelectorAll('[data-xlsx]').forEach(b => b.onclick = () => recExport(+b.dataset.xlsx, 'xlsx', b));
@@ -4115,6 +4166,114 @@ async function recExport(id, kind, btn){
   finally{ btn.disabled = false; btn.textContent = lab; }
 }
 
+/* ---------- Cruscotto "Qualità del servizio" nell'app (stesso motore KPI dei report) ---------- */
+const dash = {rec: null, rows: [], norm: null, dir: 'all', drill: null};
+const DASH_THR = [1, 3, 5, 10, 15, 30, 60];
+async function openDash(id){
+  const m = $('#dashModal'); m.classList.add('on'); $('#dashClose').focus();
+  $('#dashOut').innerHTML = '<div class="msg" role="status">Carico i dati…</div>';
+  try{
+    const {rec, rows: raw, cov} = await recFetch(id);
+    const all = recNormalize(rec, raw);
+    Object.assign(dash, {rec: {...rec, cov}, rows: all, norm: {dup: all.dupRemoved || 0, cat: all.catFixed || 0}, drill: null, id});
+    setupDashFilters();
+    renderDash();
+  }catch(err){ $('#dashOut').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+}
+function closeDash(){ $('#dashModal').classList.remove('on'); }
+function setupDashFilters(){
+  const r = dash.rec, station = r.kind !== 'train';
+  $('#dashTitle').textContent = 'Qualità del servizio';
+  $('#dashSub').textContent = `${titleCase(r.label)} · dal ${dmy(r.start)} al ${dmy(r.end)}${r.status !== 'completata' ? ' · dati provvisori, raccolta in corso' : ''}`;
+  const dirs = station ? [['all', 'Partenze e arrivi'], ['dep', 'Partenze'], ['arr', 'Arrivi']] : [['arr', 'Arrivo a destinazione'], ['dep', "Partenza dall'origine"]];
+  if (!dirs.some(d => d[0] === dash.dir)) dash.dir = dirs[0][0];
+  $('#dashDir').innerHTML = dirs.map(([v, l]) => `<button type="button" data-v="${v}" class="${v === dash.dir ? 'on' : ''}" aria-pressed="${v === dash.dir}">${l}</button>`).join('');
+  $('#dashBand').innerHTML = '<option value="">giornata intera</option>' + TIME_BANDS.map((b, i) => `<option value="b${i}">${b[0].replace('-', '–')}</option>`).join('')
+    + Array.from({length: 24}, (_, h) => `<option value="h${h}">solo ${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00</option>`).join('');
+  const cats = [...new Set(dash.rows.map(x => x.cat).filter(Boolean))].sort();
+  $('#dashCat').innerHTML = '<option value="">tutte</option>' + cats.map(c => `<option>${esc(c)}</option>`).join('');
+  $('#dashThr').innerHTML = DASH_THR.map(t => `<option value="${t}"${t === 5 ? ' selected' : ''}>entro ${t} min</option>`).join('');
+}
+// righe di base: stazione = movimenti; treno = un arrivo a destinazione o una partenza dall'origine per giorno
+function dashBase(){
+  if (dash.rec.kind !== 'train') return dash.dir === 'all' ? dash.rows : dash.rows.filter(r => r.kind === dash.dir);
+  return tripsByDay(dash.rows).map(t => dash.dir === 'dep' ? t.dep : t.arr).filter(Boolean);
+}
+function dashFilter(rows, {band = $('#dashBand').value} = {}){
+  const days = $('#dashDays').value, per = +$('#dashPer').value, cat = $('#dashCat').value;
+  const last = rows.reduce((m, r) => r.day > m ? r.day : m, '');
+  const from = per && last ? addDays(last, -(per - 1)) : '';
+  return rows.filter(r => (!days || dayType(r.day) === days) && (!from || r.day >= from) && (!cat || r.cat === cat) &&
+    (!band || (r.sched && (band[0] === 'h' ? Math.floor(romeHM(r.sched) / 60) === +band.slice(1) : inBand(romeHM(r.sched), TIME_BANDS[+band.slice(1)])))));
+}
+const dashPct = v => v == null ? 'N/D' : (v * 100).toFixed(1).replace('.', ',') + '%';
+const dashFrac = (n, d) => d ? `${n}/${d}` : '0/0';
+function dashKpi(lab, num, den, main, cmp){
+  return `<div class="kpi${main ? ' main' : ''}"><b>${dashPct(den ? num / den : null)}</b><span>${lab} (${dashFrac(num, den)})</span>${cmp || ''}</div>`;
+}
+function renderDash(){
+  const thr = +$('#dashThr').value || 5, band = $('#dashBand').value;
+  const base = dashBase(), rows = dashFilter(base), k = kpiEngine(rows, {thr});
+  const fullDay = band ? kpiEngine(dashFilter(base, {band: ''}), {thr}) : null;
+  const station = dash.rec.kind !== 'train';
+  const cmp = (v, w) => { if (v == null || w == null) return ''; const d = (v - w) * 100; return `<div class="cmp" style="color:var(--${Math.abs(d) < 0.05 ? 'mute' : d > 0 ? 'ok' : 'bad'})">${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1).replace('.', ',')} punti rispetto alla giornata intera (${dashPct(w)})</div>`; };
+  const cmpBad = (v, w) => { if (v == null || w == null) return ''; const d = (v - w) * 100; return `<div class="cmp" style="color:var(--${Math.abs(d) < 0.05 ? 'mute' : d < 0 ? 'ok' : 'bad'})">${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1).replace('.', ',')} punti rispetto alla giornata intera</div>`; };
+  const unit = station ? 'movimenti' : 'corse';
+  let h = '';
+  if (!k.N && !k.U && !k.Uc){ $('#dashOut').innerHTML = `<div class="msg">Nessun ${unit === 'movimenti' ? 'movimento' : 'corsa'} definitivo con questi filtri.${k.pending ? ` ${k.pending} ancora provvisori.` : ''}</div>`; return; }
+  h += `<div class="kpis">
+    ${dashKpi(`Puntualità effettiva, soppressi inclusi`, k.P, k.N, true, fullDay ? cmp(k.punctEff, fullDay.punctEff) : '')}
+    ${dashKpi(`Puntualità tradizionale, sui circolati`, k.P, k.C, false, fullDay ? cmp(k.punctTrad, fullDay.punctTrad) : '')}
+    ${dashKpi('Soppressi su N', k.S, k.N, false, fullDay ? cmpBad(k.suppr, fullDay.suppr) : '')}
+    ${dashKpi('Oltre 15 min, sui circolati', k.over[15], k.C, false, fullDay ? cmpBad(k.grave, fullDay.grave) : '')}
+    <div class="kpi"><b>${fmin(k.p90)}</b><span>9 su 10 entro (p90) · medio ${fmin(k.mean)} · mediano ${fmin(k.median)}</span></div>
+    <div class="kpi"><b>${k.N}</b><span>esiti classificabili (N) · campione ${k.sample}</span></div>
+  </div>`;
+  if (k.N){
+    const w = n => (n / k.N * 100).toFixed(2);
+    h += `<div class="card"><b>Composizione di N (${k.N} ${unit})</b>
+      <div class="sbar" role="img" aria-label="Puntuali ${dashPct(k.P / k.N)}, in ritardo ${dashPct(k.L / k.N)}, soppressi ${dashPct(k.S / k.N)}"><i class="p" style="width:${w(k.P)}%"></i><i class="l" style="width:${w(k.L)}%"></i><i class="s" style="width:${w(k.S)}%"></i></div>
+      <div class="sleg"><span><i style="background:#16A34A"></i>puntuali ${dashPct(k.P / k.N)} (${k.P})</span><span><i style="background:#F59E0B"></i>in ritardo oltre ${thr} min ${dashPct(k.L / k.N)} (${k.L})</span><span><i style="background:#991B1B"></i>soppressi ${dashPct(k.S / k.N)} (${k.S})</span></div></div>`;
+  }
+  // andamento giorno per giorno
+  const days = [...groupBy(rows, r => r.day)].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([d, rs]) => [d, kpiEngine(rs, {thr})]).filter(([, x]) => x.N);
+  if (days.length > 1){
+    h += `<div class="card"><b>Giorno per giorno</b><div class="sub" style="font-size:13px;margin:2px 0 6px">Barra: verde puntuali, ambra in ritardo, rosso soppressi; a destra puntualità effettiva e N.</div>` +
+      days.map(([d, x]) => `<div class="drow"><span>${dmy(d).slice(0, 5)} ${dayLabel(d).slice(0, 3)}</span><span class="bar" aria-hidden="true"><i style="width:${x.P / x.N * 100}%;background:#16A34A"></i><i style="width:${x.L / x.N * 100}%;background:#F59E0B"></i><i style="width:${x.S / x.N * 100}%;background:#991B1B"></i></span><small>${Math.round(x.punctEff * 100)}% · ${x.N}</small></div>`).join('') + '</div>';
+  }
+  // treni meno affidabili
+  const per = [...groupBy(rows, r => station ? r.train + '|' + r.kind : r.kind)].map(([key, rs]) => ({key, rs, k: kpiEngine(rs, {thr}), r0: rs[rs.length - 1]}))
+    .filter(x => x.k.N >= SAMPLE_MIN).sort((a, b) => a.k.punctEff - b.k.punctEff || b.k.S - a.k.S);
+  if (station && per.length){
+    h += `<div class="card"><b>Treni meno affidabili</b><div class="sub" style="font-size:13px;margin:2px 0 4px">Almeno ${SAMPLE_MIN} esiti; tocca un treno per vedere ogni giorno.</div>` +
+      per.slice(0, 15).map((x, i) => `<button type="button" class="trow" data-drill="${i}"><span>${esc((x.r0.cat ? x.r0.cat + ' ' : '') + x.r0.train)} · ${x.r0.kind === 'arr' ? 'arr. da ' + esc(titleCase(x.r0.origin || '')) : 'part. per ' + esc(titleCase(x.r0.dest || ''))} · ${hm(x.r0.sched)}</span><span class="v">${dashPct(x.k.punctEff)}</span>
+        <small>${x.k.P}/${x.k.N} puntuali · ${x.k.S} soppressi · mediano ${fmin(x.k.median)} · p90 ${fmin(x.k.p90)}${x.k.C >= 10 && x.k.over[5] >= x.k.C / 2 ? ' · ritardo cronico' : ''}</small></button>`).join('') + '</div>';
+  }
+  // qualità del dato
+  const lastDay = rows.filter(r => r.final).reduce((m, r) => r.day > m ? r.day : m, '');
+  h += `<div class="card dq"><b style="color:var(--ink)">Qualità del dato</b><br>
+    Circolati con ritardo non confermato (Uc): ${k.Uc} · esito ignoto (U): ${k.U} · provvisori: ${k.pending}${dash.norm.dup ? ` · doppioni tolti: ${dash.norm.dup}` : ''}${dash.norm.cat ? ` · categorie ricostruite: ${dash.norm.cat}` : ''}<br>
+    Ultimo giorno con dati definitivi: ${lastDay ? dmy(lastDay) : 'N/D'}. Universo: ${unit}${station ? ' (arrivo e partenza contano separatamente)' : ''}. Movimenti attesi da orario ufficiale: non disponibili.<br>
+    Fonte ViaggiaTreno (non ufficiale); elaborazione indipendente, non certificata. Le definizioni sono quelle del report PDF ("Spiegazione delle voci").</div>`;
+  $('#dashOut').innerHTML = h;
+  $('#dashOut').querySelectorAll('[data-drill]').forEach(b => b.onclick = () => dashDrill(per[+b.dataset.drill], thr));
+}
+// dettaglio di un treno: ogni giorno, orario previsto, ritardo o soppressione
+function dashDrill(x, thr){
+  const rs = [...x.rs].sort((a, b) => a.sched - b.sched);
+  const st = r => { const o = outcome(r); return o === 'S' ? `<span class="canc">${esc(cancTxt(r))}</span>` : o === 'C' ? `${r.delay} min${Math.max(0, r.delay) <= thr ? '' : ' ⚠'}` : o === 'Uc' ? `${r.delay} min (non confermato)` : o === 'U' ? 'esito ignoto' : 'provvisorio'; };
+  $('#dashOut').innerHTML = `<button type="button" class="pill" id="dashBack"><svg class="i"><use href="#ic-back"/></svg>Torna al cruscotto</button>
+    <div class="card"><b>${esc((x.r0.cat ? x.r0.cat + ' ' : '') + x.r0.train)} · ${x.r0.kind === 'arr' ? 'arrivo da ' + esc(titleCase(x.r0.origin || '')) : 'partenza per ' + esc(titleCase(x.r0.dest || ''))}</b>
+    <div class="sub" style="font-size:14px;margin:4px 0 8px">Puntualità effettiva ${dashPct(x.k.punctEff)} (${x.k.P}/${x.k.N}) · tradizionale ${dashPct(x.k.punctTrad)} · soppressi ${x.k.S} · p90 ${fmin(x.k.p90)}</div>
+    <table class="mvt"><thead><tr><th>Giorno</th><th>Previsto</th><th>Reale</th><th>Esito</th></tr></thead><tbody>${rs.map(r => `<tr><td>${dmy(r.day).slice(0, 5)} ${dayLabel(r.day).slice(0, 3)}</td><td>${hm(r.sched)}</td><td>${r.real ? hm(r.real) : '–'}</td><td>${st(r)}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#dashBack').onclick = renderDash; $('#dashBack').focus(); $('#dashModal').scrollTop = 0;
+}
+$('#dashClose').onclick = closeDash;
+$('#dashReload').onclick = () => dash.id && openDash(dash.id);
+$('#dashDir').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; dash.dir = b.dataset.v; $('#dashDir').querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); renderDash(); });
+['dashBand', 'dashDays', 'dashPer', 'dashCat', 'dashThr'].forEach(id => $('#' + id).addEventListener('change', renderDash));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#dashModal').classList.contains('on')) closeDash(); });
+
 /* ---------- Aspetto: sistema / chiaro / scuro ---------- */
 function applyTheme(th){
   if (th === 'dark' || th === 'light') document.documentElement.dataset.theme = th; else delete document.documentElement.dataset.theme;
@@ -4132,7 +4291,7 @@ $('#infoDate').textContent = new Date(APP_DATE + 'T12:00:00Z').toLocaleDateStrin
 $('#infoAuthor').textContent = APP_AUTHOR;
 // Finestra aperta in primo piano (Informazioni, Registrazioni, Mappa)
 function openLayer(){
-  for (const id of ['mapModal', 'recModal', 'infoModal']){ const el = document.getElementById(id); if (el && getComputedStyle(el).display !== 'none') return el; }
+  for (const id of ['mapModal', 'dashModal', 'recModal', 'infoModal']){ const el = document.getElementById(id); if (el && getComputedStyle(el).display !== 'none') return el; }
   return null;
 }
 document.addEventListener('keydown', e => {
