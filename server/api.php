@@ -169,7 +169,7 @@ if (in_array($a, ['lines', 'line', 'citylines', 'diag'], true)) rate_limit('heav
 housekeeping();
 
 /* ---------- Verifica ---------- */
-if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.3.1', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
+if ($a === 'ping') out(['ok' => true, 'php' => PHP_VERSION, 'curl' => function_exists('curl_init'), 'version' => '2.3.2', 'sqlite' => class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true), 'rec' => is_file(__DIR__ . '/config.php'), 'rec_storage' => strpos(data_dir('rec'), __DIR__ . '/cache') === 0 ? 'permanente' : 'TEMPORANEA: cartella cache non scrivibile']);
 if ($a === 'diag') {   // verifica in PARALLELO se il server raggiunge le fonti (risposta entro ~10 s)
     @set_time_limit(30);
     $q = rawurlencode('[out:json][timeout:5];node(1);out;');
@@ -569,13 +569,13 @@ function cov_mark($db, $recId, $now) {
 function rec_status($r, $today) { return !empty($r['stopped']) || $today > $r['end'] ? 'completata' : ($today < $r['start'] ? 'attesa' : 'in corso'); }
 function day_of($ms) { return date('Y-m-d', intdiv((int)$ms, 1000)); }
 
-// Salva/aggiorna un'osservazione senza mai cancellare un dato definitivo
+// Salva/aggiorna un'osservazione senza mai cancellare un dato definitivo (2.3.2: un testo vuoto, es. la categoria nell'andamento, non cancella quello del tabellone)
 function obs_put($db, $r) {
     static $st = null;
     if (!$st) $st = $db->prepare('INSERT INTO obs (rec_id, day, train, cat, origin, dest, station, station_id, kind, sched, real, delay, track, track_sched, cancelled, src, final, o, d, seen, note)
         VALUES (:rec_id, :day, :train, :cat, :origin, :dest, :station, :station_id, :kind, :sched, :real, :delay, :track, :track_sched, :cancelled, :src, :final, :o, :d, :seen, :note)
         ON CONFLICT (rec_id, day, train, station_id, kind) DO UPDATE SET
-          cat = COALESCE(excluded.cat, cat), origin = COALESCE(excluded.origin, origin), dest = COALESCE(excluded.dest, dest),
+          cat = COALESCE(NULLIF(excluded.cat, \'\'), cat), origin = COALESCE(NULLIF(excluded.origin, \'\'), origin), dest = COALESCE(NULLIF(excluded.dest, \'\'), dest),
           real = CASE WHEN final = 1 AND excluded.final = 0 THEN real ELSE COALESCE(excluded.real, real) END,
           delay = CASE WHEN final = 1 AND excluded.final = 0 THEN delay ELSE COALESCE(excluded.delay, delay) END,
           src = CASE WHEN final = 1 AND excluded.final = 0 THEN src ELSE excluded.src END,

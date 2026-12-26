@@ -402,6 +402,10 @@ await test('Pulizia: doppione del treno passato dopo mezzanotte, giorno = data i
   const out = ctx.recNormalize(rec, rows);
   assert.equal(out.length, 1); assert.equal(out[0].day, '2026-11-29'); assert.equal(out[0].src, 'reale'); assert.equal(out.dupRemoved, 1); assert.equal(out.outOfPeriod, 1);
 });
+await test('Pulizia: categoria vuota riempita con quella più frequente dello stesso treno', () => {
+  const out = ctx.recNormalize({ kind: 'station' }, [R({ train: '9588', cat: 'FR', sched: 1 }), R({ train: '9588', cat: '', sched: 2 }), R({ train: '1', cat: '', sched: 3 })]);
+  assert.deepEqual(out.map(r => r.cat), ['FR', 'FR', '']); assert.equal(out.catFixed, 1);
+});
 await test('Fasce orarie semichiuse [07:00, 09:00) in ora italiana, notte a cavallo della mezzanotte', () => {
   const b79 = ctx.TIME_BANDS.find(b => b[0] === '07-09'), night = ctx.TIME_BANDS.find(b => /notte/.test(b[0]));
   assert.equal(ctx.inBand(ctx.romeHM(Date.parse('2026-12-01T06:00:00Z')), b79), true, '07:00 incluso');

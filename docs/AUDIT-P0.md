@@ -36,3 +36,10 @@ Su PDF 3.3.0 e CSV dello stesso pomeriggio (periodo 29/11/2026–26/02/2027, rac
 - Filtro testuale "destinazione Milano" nelle partenze 07–09: 181 movimenti (coincide), 11 soppressi contro 13 stimati; filtro non affidabile come direttrice, da sostituire (vedi lacune).
 - Il CSV di Milano Centrale non è ancora stato fornito.
 - Correzione emersa: il conteggio dei movimenti provvisori nel PDF era calcolato sui soli definitivi (sempre 0); corretto in 3.3.1.
+
+## Regressione sul report reale di Milano Centrale (26/12/2026)
+- Definitivi 17.560 (17.553 nel PDF della specifica, raccolta proseguita), soppressi 229 (coincide), puntualità tradizionale 73,8% (12.750/17.276), effettiva 72,8% (12.750/17.505), media 5,5, mediana 3, p90 12 — coincidono con la sez. 1.
+- Oltre 15 min: 1.157 contro 1.165: differenza dovuta ai 29 doppioni tolti (treni dopo mezzanotte) e ai 10 movimenti ora classificati Uc (solo previsione del tabellone).
+- 4/12: 143 soppressi su 229 (62,4%, coincide). Nessuna data fuori periodo, nessun doppione residuo.
+- **Difetto trovato**: 937 movimenti con categoria vuota (soprattutto Frecciarossa: 9588, 9552, 9612…), perché l'andamento del treno, che per questi treni non ha categoria, sovrascriveva con un testo vuoto quella letta dal tabellone. Effetto solo sulle etichette (e su eventuali confronti per categoria), non su conteggi o ritardi. Corretto in api 2.3.2 (testo vuoto non sovrascrive) e nell'app 3.3.2 (categoria vuota riempita con la più frequente dello stesso numero di treno nel periodo).
+- Osservazione da non interpretare come causa: i movimenti che avevano perso la categoria sono quasi tutti in ritardo (5,7% puntuali), quindi il difetto colpiva soprattutto treni finalizzati dall'andamento dopo un ritardo; un confronto per categoria fatto prima della correzione sarebbe stato distorto.

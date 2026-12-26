@@ -665,7 +665,7 @@ details.idet[open] .ich{transform:rotate(90deg)}
 
 <script>
 'use strict';
-const APP_VERSION = '3.3.1', APP_DATE = '2026-12-26', APP_AUTHOR = 'Pony10';
+const APP_VERSION = '3.3.2', APP_DATE = '2026-12-26', APP_AUTHOR = 'Pony10';
 const API = 'https://api.transitous.org';
 const PLAN_VERSIONS = ['v5', 'v4', 'v3'];
 let planVer = null;           // versione funzionante, scoperta al primo uso
@@ -3601,6 +3601,11 @@ function recNormalize(rec, rows){
     if (o){ dup++; if (rank(r) > rank(o)) best.set(k, r); } else best.set(k, r);
   }
   const out = [...best.values()].filter(r => (!rec.start || r.day >= rec.start) && (!rec.end || r.day <= rec.end));
+  // categoria vuota (fino all'api 2.3.1 l'andamento del treno poteva cancellare quella del tabellone): si usa la più frequente dello stesso treno
+  const cats = new Map(); for (const r of out) if (r.cat){ const m = cats.get(r.train) || {}; m[r.cat] = (m[r.cat] || 0) + 1; cats.set(r.train, m); }
+  let catFixed = 0;
+  for (const r of out) if (!r.cat && cats.has(r.train)){ const m = cats.get(r.train); r.cat = Object.keys(m).sort((a, b) => m[b] - m[a])[0]; catFixed++; }
+  out.catFixed = catFixed;
   out.dupRemoved = dup; out.outOfPeriod = best.size - out.length;
   return out;
 }
