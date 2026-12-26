@@ -404,7 +404,7 @@ await test('Pulizia: doppione del treno passato dopo mezzanotte, giorno = data i
 });
 await test('Pulizia: categoria vuota riempita con quella più frequente dello stesso treno', () => {
   const out = ctx.recNormalize({ kind: 'station' }, [R({ train: '9588', cat: 'FR', sched: 1 }), R({ train: '9588', cat: '', sched: 2 }), R({ train: '1', cat: '', sched: 3 })]);
-  assert.deepEqual(out.map(r => r.cat), ['FR', 'FR', '']); assert.equal(out.catFixed, 1);
+  assert.equal(JSON.stringify(out.map(r => r.cat)), '["FR","FR",""]'); assert.equal(out.catFixed, 1);
 });
 await test('Fasce orarie semichiuse [07:00, 09:00) in ora italiana, notte a cavallo della mezzanotte', () => {
   const b79 = ctx.TIME_BANDS.find(b => b[0] === '07-09'), night = ctx.TIME_BANDS.find(b => /notte/.test(b[0]));
